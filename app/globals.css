@@ -1,0 +1,526 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* =====================================================================
+   ANGIKA DESIGN TOKENS (from the Figma "ANGIKA - Home" frame)
+   Each token is both a Tailwind utility (bg-ink, text-coral, font-display,
+   text-h2, shadow-header…) and a CSS variable (var(--color-ink)…).
+   ===================================================================== */
+@theme static {
+  /* ----- Brand colours ----- */
+  --color-ink: #27020b; /* headings, primary buttons, darkest text */
+  --color-maroon: #43151f; /* hero background, header text */
+  --color-oxblood: #520008; /* badges, marquee ribbon, counters */
+  --color-crimson: #93000a; /* urgent text ("Almost gone") */
+  --color-coral: #f55253; /* eyebrows, live dot */
+  --color-whatsapp: #25d366; /* WhatsApp enquiry buttons (brand green) */
+  --color-whatsapp-dark: #128c4a; /* WhatsApp hover */
+  --color-dusty-rose: #bc7984; /* decorative wavy underline */
+  --color-gold: #c9a35b; /* outline button border (used at 60%) */
+
+  /* Blush surfaces, lightest to darkest */
+  --color-blush-50: #fff8f7; /* page background, light text on dark */
+  --color-blush-100: #fff0f1; /* alternate section background */
+  --color-blush-200: #ffe9eb; /* image placeholders, soft chips */
+  --color-blush-300: #fcdbde; /* active nav pill, text on maroon */
+  --color-blush-400: #ffdad6; /* alert badge background */
+
+  /* Sand (cream) */
+  --color-sand-100: #ebe2cf; /* top bar, cream buttons, chips */
+  --color-sand-200: #cec6b4; /* muted text on dark backgrounds */
+
+  /* Khaki labels */
+  --color-khaki-600: #6a6455; /* top bar text */
+  --color-khaki-700: #645e50; /* small caps labels */
+
+  /* Cocoa neutrals */
+  --color-cocoa-200: #d6c2c3; /* dividers, borders */
+  --color-cocoa-500: #847375; /* struck-through prices, captions */
+  --color-cocoa-700: #524345; /* body text, nav links */
+
+  /* ----- Typography ----- */
+  /* Bengali glyphs fall back to Noto Bengali automatically. */
+  --font-display: var(--font-playfair), var(--font-bengali-serif), Georgia, "Times New Roman", serif;
+
+  /* Type scale: size / line-height / letter-spacing (weight set by the utilities below). */
+  --text-display: 3.5rem; /* 56px */
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.025em;
+  --text-h2: 2.5rem; /* 40px */
+  --text-h2--line-height: 1.2;
+  --text-stat: 1.75rem; /* 28px */
+  --text-stat--line-height: 1;
+  --text-title: 1.125rem; /* 18px */
+  --text-title--line-height: 1.333;
+  --text-lead: 1.125rem; /* 18px */
+  --text-lead--line-height: 1.625;
+  --text-body: 0.9375rem; /* 15px */
+  --text-body--line-height: 1.625;
+  --text-meta: 0.875rem; /* 14px */
+  --text-meta--line-height: 1.286;
+  --text-small: 0.8125rem; /* 13px */
+  --text-small--line-height: 1.385;
+  --text-label: 0.6875rem; /* 11px */
+  --text-label--line-height: 1.273;
+
+  /* ----- Layout ----- */
+  --container-page: 80rem; /* 1280px frame */
+
+  /* ----- Shadows (others match Tailwind defaults: shadow-sm/md/lg/xl/2xl, drop-shadow-xs) ----- */
+  --shadow-header: 0 4px 24px 0 rgb(67 21 31 / 0.06);
+  --shadow-avatar: 0 0 0 1px #ebe2cf, 0 2px 8px 0 rgb(67 21 31 / 0.15);
+  --inset-shadow-gold: inset 0 0 0 1px rgb(201 163 91 / 0.6);
+
+  /* ----- Motion ----- */
+  /* Endless ribbon: the content is rendered twice, so shifting by half loops seamlessly. */
+  --animate-marquee: marquee 40s linear infinite;
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  /* Alpona background: the finished pattern turns very slowly. */
+  --animate-alpona-spin: alpona-spin 240s linear infinite;
+  @keyframes alpona-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@theme inline {
+  /* Stock status colours (SOP §6.2). */
+  --color-stock-in: oklch(0.6 0.15 150);
+  --color-stock-low: oklch(0.75 0.16 75);
+  --color-stock-out: var(--color-crimson);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-jakarta), var(--font-bengali-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Radius scale used in the design: 2 / 4 / 8 / 12 / 16px. */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: var(--radius);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+  --radius-4xl: 2rem;
+}
+
+/* shadcn/ui semantic colours, mapped to the Angika palette. */
+:root {
+  --background: #fff8f7;
+  --foreground: #27020b;
+  --card: #ffffff;
+  --card-foreground: #27020b;
+  --popover: #ffffff;
+  --popover-foreground: #27020b;
+  --primary: #27020b;
+  --primary-foreground: #ffffff;
+  --secondary: #ebe2cf;
+  --secondary-foreground: #27020b;
+  --muted: #fff0f1;
+  --muted-foreground: #524345;
+  --accent: #fcdbde;
+  --accent-foreground: #27020b;
+  --destructive: #93000a;
+  --border: #d6c2c3;
+  --input: #d6c2c3;
+  --ring: #bc7984;
+  --chart-1: #43151f;
+  --chart-2: #f55253;
+  --chart-3: #c9a35b;
+  --chart-4: #bc7984;
+  --chart-5: #645e50;
+  --radius: 0.5rem;
+  --sidebar: #fff8f7;
+  --sidebar-foreground: #27020b;
+  --sidebar-primary: #43151f;
+  --sidebar-primary-foreground: #fff8f7;
+  --sidebar-accent: #fcdbde;
+  --sidebar-accent-foreground: #27020b;
+  --sidebar-border: #d6c2c3;
+  --sidebar-ring: #bc7984;
+}
+
+/* Dark theme is not part of the design yet; kept as shadcn defaults. */
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-body text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+  }
+}
+
+/* =====================================================================
+   MIXINS (Tailwind v4 @utility blocks)
+   Use them like any class: <h2 className="type-h2">. They accept variants
+   too: md:type-display, hover:btn-solid…
+   ===================================================================== */
+
+/* ----- Layout ----- */
+
+/* 1280px page frame with 48px side padding on desktop. */
+@utility container-page {
+  @apply mx-auto w-full max-w-page px-4 sm:px-6 lg:px-12;
+}
+
+/* Section vertical rhythm: default 80px, hero 96px, spacious 112px (desktop). */
+@utility section-y {
+  @apply py-14 lg:py-20;
+}
+@utility section-y-hero {
+  @apply py-16 lg:py-24;
+}
+@utility section-y-lg {
+  @apply py-16 lg:py-28;
+}
+
+/* ----- Typography ----- */
+
+/* Hero heading: Playfair Bold 56/56, -0.025em. */
+@utility type-display {
+  @apply font-display text-[2.5rem] font-bold tracking-[-0.025em] sm:text-display;
+}
+/* Section heading: Playfair SemiBold 40/48. */
+@utility type-h2 {
+  @apply font-display text-[2rem] leading-[1.2] font-semibold sm:text-h2;
+}
+/* Stat counter: Playfair SemiBold 28/28. */
+@utility type-stat {
+  @apply font-display text-stat font-semibold;
+}
+/* Card / product title: Playfair SemiBold 18/24. */
+@utility type-title {
+  @apply font-display text-title font-semibold;
+}
+/* Italic kicker above headings: Playfair SemiBold Italic 18/24. */
+@utility type-kicker {
+  @apply font-display text-title font-semibold italic;
+}
+/* Pull quote: Playfair SemiBold Italic 15/20.6. */
+@utility type-quote {
+  @apply font-display text-body leading-[1.375] font-semibold italic;
+}
+/* Marquee ribbon: Playfair SemiBold 18/24, caps, 0.1em. */
+@utility type-marquee {
+  @apply font-display text-title font-semibold tracking-[0.1em] uppercase;
+}
+/* Intro paragraph: Jakarta Regular 18/29.25. */
+@utility type-lead {
+  @apply font-sans text-lead font-normal;
+}
+/* Body copy: Jakarta Regular 15/24.4. */
+@utility type-body {
+  @apply font-sans text-body font-normal;
+}
+/* Small text / captions: Jakarta Regular 13/18. */
+@utility type-small {
+  @apply font-sans text-small font-normal;
+}
+/* Eyebrow above headings: Jakarta Bold 11/14, caps, 0.1em. */
+@utility type-eyebrow {
+  @apply font-sans text-label font-bold tracking-[0.1em] uppercase;
+}
+/* Tag / badge / small caps label: Jakarta Bold 11/14, caps, 0.05em. */
+@utility type-label {
+  @apply font-sans text-label font-bold tracking-[0.05em] uppercase;
+}
+/* Button and nav text: Jakarta SemiBold 13/16, caps, 0.05em. */
+@utility type-button {
+  @apply font-sans text-small leading-4 font-semibold tracking-[0.05em] uppercase;
+}
+/* Price and rating: Jakarta Bold 14/18. */
+@utility type-price {
+  @apply font-sans text-meta font-bold;
+}
+/* Founder/meta caps line: Jakarta Bold 14/18, caps, 0.1em. */
+@utility type-meta {
+  @apply font-sans text-meta font-bold tracking-[0.1em] uppercase;
+}
+
+/* ----- Buttons ----- */
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xs type-button transition-[color,background-color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusty-rose disabled:pointer-events-none disabled:opacity-50;
+}
+/* Dark solid button ("Add to cart"): ink background, 14×8 padding. */
+@utility btn-solid {
+  @apply btn bg-ink px-3.5 py-2 text-white hover:bg-maroon hover:shadow-[0_8px_18px_-8px_rgb(39_2_11/0.6)];
+}
+/* Large cream button on dark backgrounds ("Shop sarees"): 32×14 padding. */
+@utility btn-cream {
+  @apply btn bg-sand-100 px-8 py-3.5 text-ink hover:-translate-y-0.5 hover:bg-blush-50 hover:shadow-[0_12px_28px_-10px_rgb(0_0_0/0.5)];
+}
+/* Large outline button on dark backgrounds ("Shop kurtis"): gold hairline. */
+@utility btn-outline-gold {
+  @apply btn px-8 py-3.5 text-sand-100 inset-shadow-gold hover:-translate-y-0.5 hover:bg-white/10;
+}
+/* Square icon button (carousel arrows): 40px, white, rounded 12px. */
+@utility btn-icon {
+  @apply inline-flex size-10 items-center justify-center rounded-xl bg-white text-ink shadow-sm ring-1 ring-blush-200 transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-blush-50 hover:shadow-md;
+}
+
+/* Product card slider (components/shared/CardSlider.tsx): position dots and arrows at either end. */
+@layer components {
+  .card-slider-dot {
+    @apply block h-2 w-2 cursor-pointer rounded-full bg-blush-300 transition-[width,background-color] duration-300;
+  }
+  .card-slider-dot.is-active {
+    @apply w-6 bg-maroon;
+  }
+  .swiper-button-off {
+    @apply pointer-events-none opacity-40 shadow-none;
+  }
+}
+
+/* ----- Chips, badges, cards ----- */
+
+/* Rounded pill chip ("New drops"): sand background. */
+@utility chip {
+  @apply inline-flex items-center gap-2 rounded-xl bg-sand-100 px-3.5 py-1.5 type-eyebrow text-maroon drop-shadow-xs;
+}
+/* Small rectangular tag on product images ("Bor-approved"). */
+@utility tag {
+  @apply inline-flex rounded-xs px-2.5 py-1 type-label shadow-sm;
+}
+/* Product card: white, 16px padding, 8px radius, hairline drop shadow. */
+@utility card-product {
+  @apply flex min-w-0 flex-col rounded-xl bg-white p-4 shadow-[0_1px_2px_0_rgb(67_21_31/0.06)] ring-1 ring-blush-200/60 transition-[box-shadow,transform] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_22px_44px_-20px_rgb(67_21_31/0.35)];
+}
+/* Product image frame: 3:4, blush background. */
+@utility media-portrait {
+  @apply relative aspect-[3/4] overflow-hidden rounded-md bg-blush-200;
+}
+
+/* Card hover: the product photo (next/image "fill") zooms gently; small icons are left alone. */
+@layer components {
+  .media-portrait img[data-nimg="fill"] {
+    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card-product:hover .media-portrait img[data-nimg="fill"] {
+    transform: scale(1.05);
+  }
+}
+
+/* Alpona drawing (components/shared/AlponaBackground.tsx). Strokes use pathLength="1", so a dash of 1 hides the
+   whole line and animating the offset to 0 "paints" it like a hand drawing rice-paste alpona. */
+@layer components {
+  /* 1. Drawing */
+  .alpona-stroke {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: alpona-draw 2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+  .alpona-dot {
+    opacity: 0;
+    transform: scale(0);
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: alpona-dot 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+  /* Petal wash: fades up to --alpona-fill (set per shape) after the outline is drawn. */
+  .alpona-fill {
+    fill-opacity: 0;
+    animation: alpona-fill 1.4s ease-out forwards;
+  }
+
+  /* 2. Once drawn: the inner lotus turns against the slow spin of the whole pattern.
+     With transform-box: view-box the origin "0 0" is the viewBox point (0,0), which is the alpona's centre
+     (viewBox -500 -500 1000 1000). "center" would be (500,500), the corner, and the lotus would swing across. */
+  .alpona-counter {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    animation: alpona-counter 150s linear infinite;
+  }
+
+  /* Reduced motion: show the finished alpona straight away, still. */
+  @media (prefers-reduced-motion: reduce) {
+    .alpona-stroke,
+    .alpona-dot,
+    .alpona-counter {
+      animation: none;
+      stroke-dashoffset: 0;
+      opacity: 1;
+      transform: none;
+    }
+    .alpona-fill {
+      animation: none;
+      fill-opacity: var(--alpona-fill, 0.2);
+    }
+  }
+}
+@keyframes alpona-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes alpona-dot {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes alpona-fill {
+  to {
+    fill-opacity: var(--alpona-fill, 0.2);
+  }
+}
+@keyframes alpona-counter {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+/* Opening splash (components/shared/SplashScreen.tsx). Hidden unless the <head> script in lib/splash.ts has set
+   <html data-splash="show">. Timeline: icons 0.5s / 1.1s / 1.7s, name 2.3s, fade-out from 3.6s to 4.2s. */
+@layer components {
+  .splash {
+    display: none;
+  }
+  html[data-splash="show"] .splash {
+    display: flex;
+    animation: splash-out 0.6s ease-in 3.6s forwards;
+  }
+  html[data-splash="show"] body {
+    overflow: hidden;
+  }
+  .splash-item {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+    animation: splash-in 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+  .splash-bar {
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: splash-bar 3.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+  /* Faster alpona for the splash: pairs with tempo={0.25} on AlponaBackground. */
+  .alpona-fast .alpona-stroke {
+    animation-duration: 0.8s;
+  }
+  .alpona-fast .alpona-dot {
+    animation-duration: 0.35s;
+  }
+  .alpona-fast .alpona-fill {
+    animation-duration: 0.6s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .splash-item {
+      opacity: 1;
+      transform: none;
+      animation: none;
+    }
+  }
+}
+@keyframes splash-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes splash-bar {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* Respect reduced-motion preferences across the app. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,1277 @@
+# STANDARD OPERATING PROCEDURE (SOP)
+## Product Catalogue, Customer Wishlist & Mobile Admin System
+
+**Document Version:** 3.3
+**Project Type:** Next.js web app (storefront + API) and React Native admin app
+**Development Environment:** VS Code + Claude Code
+**Web Framework:** Next.js App Router
+**Mobile Admin Framework:** React Native (Expo)
+**Styling:** Tailwind CSS v4 (web), NativeWind (mobile)
+**Language:** TypeScript
+**Database:** PostgreSQL (Neon)
+**ORM:** Prisma
+**Image Storage:** Cloudinary
+**Authentication:** Auth.js with one-time codes (web customers, no passwords), JWT bearer tokens (mobile admin)
+**Version Control:** GitHub
+**Deployment:** Vercel (web + API), Expo EAS (mobile admin)
+
+---
+
+# 0. CHANGES FROM VERSION 2.0
+
+Version 2.0 placed the admin dashboard inside the Next.js website (`/admin/*`). Version 3.0 changes this:
+
+1. The Next.js website is customer-facing only. It shows products and data.
+2. Customers can create an account, log in and keep a wishlist.
+3. There is no online checkout or payment. To order, the customer is redirected to WhatsApp with the product image, ID and name. Version 3.1 adds a cart, so several products can be sent in one WhatsApp message (see 0.1).
+4. Administration moves to a separate React Native (Expo) app.
+5. The Next.js project remains the single backend. It exposes a versioned REST API that the mobile admin app consumes. There is still no separate Express/Node backend.
+6. The web admin routes (`/admin/*`) and `components/admin/` have been removed. They were placeholders only.
+7. Frontend work follows the Figma rule in Section 15.1: static UI first, dynamic only when asked.
+
+## 0.1 Changes in Version 3.1
+
+1. Cart: visitors and customers can add several products to a cart, change quantities and remove items. The cart is stored in the browser, so it needs no login (Section 8.6).
+2. Cart sharing on WhatsApp: one button sends the whole cart in a single WhatsApp message with every item's name, product ID (SKU), quantity, price, image URL and page link, plus the total (Section 12.2).
+3. New pages: `/cart` (cart) and a profile page at `/account`. The header gains a cart link with item count and a profile dropdown (Profile, Logout). The header search icon is removed.
+4. Still no online checkout or payment: the business confirms and completes every order in WhatsApp.
+
+## 0.2 Changes in Version 3.2
+
+1. Passwordless customer accounts: customers sign up and log in with an email address or a phone number and a one-time code (OTP) sent to it. There are no passwords, and sign-up asks for nothing else (Section 7.1).
+2. Login is optional: every page except `/account` works without an account. Login and sign-up pages offer "Continue without login".
+3. Guest wishlist: visitors can keep a wishlist without logging in. It is stored in the browser, like the cart, and merged into the account wishlist when they log in (Section 8.2).
+4. `/wishlist` no longer requires login. Only `/account` does.
+
+## 0.3 Changes in Version 3.3
+
+1. Website content is managed from the admin app (Section 8.7): which products appear in each home and Exclusive list, the text and images of every home section and page banner, the announcement bar, lookbook photos, contact-page FAQs and the Exclusive wedding services.
+2. Products gain the fields the storefront shows: product type (saree/kurti/other), original price (MRP), short description, style label, origin, badge, style tip, specs, care instructions, filter tags and an admin-maintained display rating (no review system yet).
+3. Business details gain owner name, structured address (street, city, region, PIN), map location, opening hours, delivery note and a YouTube link.
+4. Contact form messages are stored and handled from the admin app. There is no newsletter sign-up storage.
+5. One-time login codes are delivered by MSG91 (SMS and email).
+
+---
+
+# 1. PROJECT OVERVIEW
+
+## 1.1 Objective
+
+Build a product catalogue system made of two applications that share one backend and one database:
+
+| Application | Users | Purpose |
+|---|---|---|
+| Next.js website (`/` project root) | Public visitors, customers | Showcase products, customer accounts, wishlist, WhatsApp ordering. Also hosts the backend API. |
+| React Native admin app (`admin-app/`) | Administrators | Manage products, images, categories, stock and business details. |
+
+## 1.2 Public Website (Next.js)
+
+Visitors (no login) can:
+
+- Browse products.
+- Explore product categories.
+- Search and filter products.
+- View product details and multiple images.
+- Check product availability.
+- Order a product through WhatsApp.
+- Add products to a cart, change quantities and remove items.
+- Send the whole cart to WhatsApp in one message.
+- Keep a wishlist in their browser: add, remove and view items, and order them through WhatsApp.
+- Sign up or log in with an email address or phone number and a one-time code, or keep browsing without an account.
+
+Customers (logged in) can additionally:
+
+- Keep their wishlist in their account, so it follows them across devices.
+- Log out.
+- View and update basic profile details (name, and add an email or phone number).
+
+When a visitor logs in, the wishlist saved in their browser is merged into their account wishlist.
+
+## 1.3 Ordering Flow
+
+There is no checkout or online payment. A customer orders in one of two ways.
+
+Single product:
+1. The customer clicks the WhatsApp button on a product card, product page or wishlist item.
+2. The website builds a prefilled WhatsApp message containing the product image URL, product ID and product name (see Section 12.1).
+3. The customer is redirected to `https://wa.me/<number>?text=<message>`.
+4. The customer sends the message manually. The business completes the order in WhatsApp.
+
+Several products (cart):
+1. The customer adds products to the cart from product cards, product pages or the wishlist, and adjusts quantities on `/cart`.
+2. On `/cart` the customer clicks "Send cart on WhatsApp".
+3. The website builds one message listing every item with its image URL, product ID, name, quantity, price and link, plus the total (see Section 12.2).
+4. The customer is redirected to WhatsApp and sends the message manually. The business confirms stock, delivery and payment in WhatsApp.
+
+Ordering through WhatsApp, with or without the cart, does not require login.
+
+## 1.4 Mobile Admin App (React Native)
+
+Administrators can:
+
+- Log in securely.
+- View product statistics.
+- Add, edit, archive and delete products.
+- Upload multiple product images from the camera or gallery.
+- Set the main image and image order.
+- Manage product categories.
+- Update product prices.
+- Manage stock quantities and view inventory history.
+- Control product visibility and availability.
+- Monitor low-stock and out-of-stock products.
+- Update basic business details (Section 6.1, `SiteSettings`).
+
+## 1.5 Architectural Principle
+
+One backend, one database, two clients.
+
+```text
+                    ┌──────────────────────────────┐
+  Browser  ───────▶ │  Next.js (Vercel)            │
+  (customers)       │  • Storefront pages          │
+                    │  • Customer auth (Auth.js)   │ ───▶ Neon PostgreSQL
+  Admin app ──────▶ │  • /api/v1/admin/* REST API  │ ───▶ Cloudinary
+  (React Native)    │  • Server-side validation    │
+                    └──────────────────────────────┘
+```
+
+Next.js handles:
+- Public storefront.
+- Customer authentication and wishlist.
+- The admin REST API used by the mobile app.
+- Database communication.
+- Cloudinary upload signing.
+
+The mobile admin app never talks to the database directly and never holds database or Cloudinary secrets.
+
+There must be no separate Express.js or Node.js backend application.
+
+---
+
+# 2. MANDATORY DEVELOPMENT STANDARDS
+
+## 2.1 Reference Project
+
+The `aadevstudio.zip` project is the reference for web folder organization and frontend conventions.
+
+Mandatory conventions for the Next.js project:
+
+1. No `src/` directory.
+2. Keep the main application directories in the project root.
+3. Use `app/` for routes, layouts and Route Handlers.
+4. Use `components/` for reusable UI components.
+5. Use `data/` for static configuration and content.
+6. Use `hooks/` for reusable React hooks.
+7. Use `lib/` for utilities, integrations, authentication and database logic.
+8. Use `public/` for static assets.
+9. Use TypeScript throughout.
+10. Use Tailwind CSS for styling.
+
+Mandatory conventions for the mobile admin app:
+
+1. Lives in `admin-app/` with its own `package.json`, `tsconfig.json` and lockfile.
+2. Uses Expo with Expo Router (file-based routes in `admin-app/app/`).
+3. No `src/` directory.
+4. Uses TypeScript throughout.
+5. Uses NativeWind for styling.
+
+Do not introduce a different folder architecture without approval.
+
+## 2.2 Technology Requirements
+
+| Area | Technology |
+|---|---|
+| Web framework | Next.js App Router |
+| React (web) | React Server Components where appropriate |
+| Language | Strict TypeScript (both apps) |
+| Web styling | Tailwind CSS v4 + shadcn/ui |
+| Database | PostgreSQL on Neon |
+| ORM | Prisma |
+| Customer auth | Auth.js (Credentials, JWT sessions) |
+| Admin auth | Bearer JWT access token + rotating refresh token |
+| Image storage | Cloudinary (signed uploads) |
+| Validation | Zod (shared schemas in `lib/validations/`) |
+| Mobile framework | React Native via Expo SDK (latest stable) |
+| Mobile routing | Expo Router |
+| Mobile styling | NativeWind |
+| Mobile data fetching | TanStack Query |
+| Mobile secure storage | `expo-secure-store` |
+| Mobile images | `expo-image-picker`, `expo-image` |
+| Web deployment | Vercel |
+| Mobile builds | Expo EAS Build |
+
+Use compatible stable versions. Check the installed package versions before installing or changing dependencies.
+
+---
+
+# 3. MANDATORY FOLDER STRUCTURE
+
+## 3.1 Repository Structure
+
+```text
+Angika/
+│
+├── app/                          # Next.js routes
+│   ├── (store)/                  # Public storefront
+│   │   ├── page.tsx
+│   │   ├── products/
+│   │   │   ├── page.tsx
+│   │   │   └── [slug]/page.tsx
+│   │   ├── categories/[slug]/page.tsx
+│   │   ├── about/
+│   │   └── contact/
+│   │
+│   ├── (auth)/                   # Customer sign-in pages
+│   │   ├── login/
+│   │   └── register/
+│   │
+│   ├── (account)/                # Logged-in customer pages
+│   │   ├── account/
+│   │   └── wishlist/
+│   │
+│   ├── api/
+│   │   ├── auth/[...nextauth]/   # Auth.js (customers)
+│   │   ├── wishlist/             # Customer wishlist (session cookie)
+│   │   └── v1/
+│   │       └── admin/            # REST API for the mobile admin app
+│   │           ├── auth/         # login, refresh, logout, me
+│   │           ├── dashboard/
+│   │           ├── products/
+│   │           ├── categories/
+│   │           ├── inventory/
+│   │           ├── uploads/      # Cloudinary upload signatures
+│   │           └── settings/
+│   │
+│   ├── globals.css
+│   ├── layout.tsx
+│   ├── favicon.ico
+│   ├── robots.ts
+│   └── sitemap.ts
+│
+├── components/
+│   ├── store/
+│   │   ├── layout/
+│   │   ├── home/
+│   │   ├── products/
+│   │   └── categories/
+│   ├── account/                  # Login/register forms, wishlist UI
+│   ├── shared/
+│   └── ui/
+│
+├── data/
+├── hooks/
+│
+├── lib/
+│   ├── actions/                  # Customer Server Actions (auth, wishlist)
+│   ├── admin/                    # Admin business logic used by the API
+│   ├── auth/                     # Auth.js config (customers)
+│   ├── admin-auth/               # JWT + refresh tokens (mobile admin)
+│   ├── api/                      # Route Handler helpers (errors, responses)
+│   ├── cloudinary/
+│   ├── db/                       # Data access, "use cache" reads
+│   ├── validations/              # Zod schemas (shared by actions and API)
+│   ├── prisma.ts
+│   ├── rate-limit.ts             # Database-backed rate limiting
+│   ├── whatsapp.ts
+│   └── utils.ts
+│
+├── prisma/
+│   ├── schema.prisma
+│   ├── migrations/
+│   └── seed.ts
+│
+├── public/
+├── types/
+│   ├── product.ts
+│   ├── category.ts
+│   ├── customer.ts
+│   └── api.ts                    # Request/response types for the admin API
+│
+├── admin-app/                    # React Native (Expo) admin app
+│   ├── app/                      # Expo Router screens
+│   │   ├── (auth)/login.tsx
+│   │   └── (tabs)/
+│   │       ├── index.tsx         # Dashboard
+│   │       ├── products/
+│   │       ├── categories/
+│   │       ├── inventory/
+│   │       └── settings/
+│   ├── components/
+│   ├── hooks/
+│   ├── lib/                      # API client, token storage, query client
+│   ├── types/
+│   ├── assets/
+│   ├── app.json
+│   ├── eas.json
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── proxy.ts
+├── .env.example
+├── .env.local
+├── AGENTS.md
+├── next.config.ts
+├── package.json
+├── tsconfig.json                 # Must exclude "admin-app"
+├── eslint.config.mjs             # Must ignore "admin-app"
+└── README.md
+```
+
+## 3.2 Folder Responsibilities
+
+### app/
+Storefront routes, customer account routes and all backend Route Handlers. Route groups must not add URL segments.
+
+### app/api/v1/admin/
+The only entry point for administrative operations. Every handler authenticates the admin bearer token and returns JSON. Versioned (`v1`) so the mobile app can keep working while the API evolves.
+
+### components/
+Web UI only. `store/` for storefront, `account/` for customer auth and wishlist, `shared/` for both, `ui/` for primitives and shadcn/ui.
+
+### lib/
+Business logic shared by web pages and API handlers. Route Handlers stay thin: parse, authorize, validate, call `lib/`, respond.
+
+### types/
+Shared TypeScript types. `types/api.ts` defines the admin API contract. The mobile app keeps a copy in `admin-app/types/` until a shared package is introduced.
+
+### admin-app/
+A self-contained Expo project. It does not import from the Next.js project and is not part of the Next.js build.
+
+### data/
+Static configuration only. Never use JSON files as a product store. All live products, customers, wishlists and business settings come from PostgreSQL.
+
+---
+
+# 4. STYLING STANDARD
+
+## 4.1 Web (Tailwind CSS v4)
+
+- Use Tailwind CSS v4 with `@import "tailwindcss";` in `app/globals.css`.
+- Define design tokens with the CSS-first `@theme` approach.
+- Do not use Bootstrap, Bulma, Materialize or other CSS frameworks.
+- Custom CSS only where utilities are insufficient (animations, complex effects).
+- Mobile-first, responsive, accessible contrast, respect reduced motion.
+- Use shadcn/ui where useful, customized to match the brand.
+- Extract reusable components instead of repeating long class lists.
+
+## 4.2 Mobile (NativeWind)
+
+- Use NativeWind utility classes for all styling.
+- Mirror the web brand tokens (colours, radius, typography) in the NativeWind Tailwind config.
+- Avoid ad-hoc `StyleSheet` objects except where NativeWind cannot express the style.
+- Support both light and dark system themes.
+- Minimum touch target 44×44 points.
+
+---
+
+# 5. SERVICES AND ACCOUNT SETUP
+
+## 5.1 Required Services
+
+| Service | Purpose |
+|---|---|
+| GitHub | Code repository |
+| Neon | PostgreSQL database |
+| Cloudinary | Product image storage |
+| Vercel | Hosting for the website and API |
+| Expo (expo.dev) | Building and distributing the admin app (EAS) |
+| Claude Code | Development assistant |
+
+## 5.2 Neon Setup
+
+1. Create an account.
+2. Create a PostgreSQL project named `product-catalog`.
+3. Select the region closest to the users.
+4. Copy the connection string into `DATABASE_URL`.
+5. Store credentials securely.
+
+## 5.3 Cloudinary Setup
+
+1. Create an account.
+2. Copy Cloud Name, API Key and API Secret from the dashboard.
+3. Store them as server-only environment variables.
+
+## 5.4 GitHub Setup
+
+1. Create a private repository.
+2. Push the project, including `admin-app/`.
+3. Commit stable milestones; keep `main` deployable.
+
+## 5.5 Vercel Setup
+
+1. Connect GitHub and import the repository (root directory = project root).
+2. Configure environment variables (Section 14).
+3. Deploy and verify the website and `/api/v1/admin/auth/me` (should return 401 without a token).
+
+## 5.6 Expo Setup
+
+1. Create an Expo account.
+2. Install EAS CLI: `npm install -g eas-cli`, then `eas login`.
+3. In `admin-app/`, run `eas init` and `eas build:configure`.
+4. Set `EXPO_PUBLIC_API_URL` per build profile in `eas.json`.
+5. Build an internal Android APK (`eas build -p android --profile preview`) for admins. Store publishing is optional.
+
+Commercial deployment must use hosting plans whose terms permit business use.
+
+---
+
+# 6. DATABASE ARCHITECTURE
+
+Use Neon PostgreSQL with Prisma ORM.
+
+## 6.1 Models
+
+### Product
+- id
+- name
+- slug (unique)
+- description
+- price
+- sku (unique; shown to customers as the Product ID)
+- categoryId
+- stockQuantity
+- lowStockThreshold
+- availability
+- visibility
+- createdAt
+- updatedAt
+
+### Category
+- id
+- name
+- slug (unique)
+- description
+- createdAt
+- updatedAt
+
+### ProductImage
+- id
+- productId
+- imageUrl
+- cloudinaryPublicId
+- altText
+- displayOrder (0 = main image)
+
+### Admin
+- id
+- name
+- email (unique)
+- passwordHash
+- role (SUPER_ADMIN, ADMIN, EDITOR)
+- isActive
+- createdAt
+- updatedAt
+
+### AdminRefreshToken
+- id
+- adminId
+- tokenHash (never store the raw token)
+- familyId (all tokens from one login; reuse revokes the family)
+- deviceName
+- expiresAt
+- revokedAt
+- createdAt
+
+### Customer
+- id
+- name (optional; the customer can add it later on `/account`)
+- email (unique, stored lowercase; optional)
+- phone (unique, E.164 format such as +916295351954; optional)
+- emailVerifiedAt, phoneVerifiedAt
+- createdAt
+- updatedAt
+- At least one of email or phone is required. There is no password.
+
+### OtpCode
+- id
+- channel (EMAIL, SMS)
+- identifier (the normalised email or phone number)
+- codeHash (never store the raw code)
+- expiresAt (10 minutes after sending)
+- attempts (wrong guesses so far)
+- consumedAt
+- createdAt
+
+### WishlistItem
+- id
+- customerId
+- productId
+- createdAt
+- Unique constraint on (customerId, productId)
+- Cascade delete when the customer or product is deleted
+
+### InventoryMovement
+- id
+- productId
+- previousQuantity
+- newQuantity
+- changeAmount
+- reason
+- note
+- adminId
+- createdAt
+
+### SiteSettings (single row)
+- id
+- businessName
+- tagline
+- aboutText
+- whatsappNumber
+- contactEmail
+- contactPhone
+- address
+- instagramUrl
+- facebookUrl
+- updatedAt
+
+### Product (additional fields, v3.3)
+- productType (SAREE, KURTI, OTHER): picks the card design and filters
+- compareAtPrice (optional MRP, shown struck through when higher than price)
+- shortDescription, styleLabel ("Dhakai Jamdani"), origin ("Phulia handloom"), badge ("Bestseller"), styleTip (kurtis)
+- specs (JSON list of { label, value }), careInstructions (list), tags (lowercase filter tags)
+- ratingValue (0–5, one decimal) and ratingCount, maintained by the admin
+
+### SiteSettings (additional fields, v3.3)
+- ownerName, address (street), city, region, postalCode, mapQuery, openingHours, deliveryNote, youtubeUrl
+
+### ProductPlacement
+- slot (HOME_BESTSELLERS, HOME_KURTIS, HOME_SAREES, EXCLUSIVE_TOP_SELLING)
+- productId, position
+- Unique (slot, productId). Hidden or archived products in a list are skipped on the website.
+
+### PageContent
+- key (e.g. `home.hero`), data (JSON), updatedAt
+- `data` is validated against the section's Zod schema in `lib/content/schemas.ts`; when a section was never saved, the website shows the design defaults defined there.
+
+### LookbookPhoto
+- imageUrl, cloudinaryPublicId, altText, caption, location, handle (Instagram, without "@"), wearing, position, isPublished
+
+### FaqItem
+- question, answer, position, isPublished
+
+### WeddingService
+- name, bengaliName, description, note, imageUrl, cloudinaryPublicId (optional), position, isPublished
+
+### ContactMessage
+- name, email, phone, subject, message, whatsappOptIn, status (NEW, READ, ARCHIVED), createdAt
+
+### RateLimitBucket
+- key
+- count
+- resetAt
+
+Fixed-window counters for one-time-code requests and verification attempts, stored in PostgreSQL so they hold across serverless instances.
+
+`SiteSettings.whatsappNumber` takes priority over the `WHATSAPP_NUMBER` environment variable, which remains the fallback.
+
+## 6.2 Stock Rules
+
+| Condition | Status |
+|---|---|
+| Quantity greater than threshold | In Stock |
+| Quantity greater than zero but at or below threshold | Low Stock |
+| Quantity equals zero | Out of Stock |
+
+Availability: `AVAILABLE`, `OUT_OF_STOCK`, `UNAVAILABLE`.
+Visibility: `PUBLISHED`, `HIDDEN`, `ARCHIVED`.
+
+Availability and visibility are managed separately.
+
+Only `PUBLISHED` products appear on the website. A wishlisted product that later becomes `HIDDEN` or `ARCHIVED` is shown in the wishlist as "No longer available" without a WhatsApp order button.
+
+The database is the single source of truth.
+
+---
+
+# 7. AUTHENTICATION AND SECURITY
+
+There are two separate identity systems. A customer account can never access admin endpoints, and an admin token is never accepted by customer endpoints.
+
+## 7.1 Customer Authentication (Website)
+
+- Passwordless: customers sign up and log in with an email address or a phone number and a one-time code. Sign-up asks for nothing else. Login is optional everywhere except `/account`.
+- Flow: the customer enters an email or phone number, the server sends a 6-digit code by email or SMS, and the customer enters it. A correct code signs them in, creating the account first if none exists, so sign-up and login share one flow.
+- Auth.js v5 with a Credentials provider that verifies the code, and JWT sessions in an HTTP-only cookie.
+- Codes are random 6-digit numbers, stored only as a hash, valid for 10 minutes and usable once. A new code replaces any earlier one for the same email or phone.
+- At most 5 wrong guesses per code; after that the customer must request a new one. A new code can be requested after 30 seconds.
+- Rate-limit code requests and verification by IP and by email or phone (Section 6.1, RateLimitBucket).
+- Emails normalised to lowercase; phone numbers normalised to E.164 (Indian numbers default to +91).
+- Messages never reveal whether an account exists ("We sent a code if the address is valid"; "That code is wrong or has expired").
+- Codes are sent by MSG91: SMS through a DLT-approved Flow template, email through an MSG91 email template (`lib/msg91`). Keys are server-only. In development without `MSG91_AUTH_KEY`, codes are printed to the server console.
+- `proxy.ts` performs an optimistic redirect to `/login` for `/account` only. Pages still verify the session on the server.
+- Every account wishlist operation reads the customer ID from the session, never from the request body.
+- Social login (Google) is a future enhancement.
+
+## 7.2 Admin Authentication (Mobile App)
+
+- `POST /api/v1/admin/auth/login` verifies email and password against `Admin` and returns:
+  - an access token: JWT signed with `ADMIN_JWT_SECRET`, 15-minute expiry, containing `sub` (admin ID) and `role`;
+  - a refresh token: random 256-bit value, 30-day expiry, stored only as a SHA-256 hash in `AdminRefreshToken`.
+- The app stores both tokens in `expo-secure-store`. Never in AsyncStorage.
+- Requests send `Authorization: Bearer <accessToken>`.
+- `POST /api/v1/admin/auth/refresh` rotates the refresh token (old one revoked, new one issued). Reuse of a revoked token revokes all of that admin's tokens.
+- `POST /api/v1/admin/auth/logout` revokes the current refresh token.
+- Deactivating an admin (`isActive = false`) blocks login and refresh immediately.
+- Rate-limit the login endpoint.
+- No public admin registration. The first admin is created with `npm run db:seed`. Further admins are added with the seed script until an admin-management endpoint is built (SUPER_ADMIN only).
+
+## 7.3 Authorization Rules
+
+- Every `/api/v1/admin/*` handler calls `requireAdminToken(request)` itself before doing anything else.
+- Role checks happen on the server (for example, only SUPER_ADMIN will manage admins).
+- Never rely on hidden UI or client checks alone.
+
+## 7.4 Secrets
+
+Never expose to any client (browser or mobile app):
+- `DATABASE_URL`
+- `AUTH_SECRET`
+- `ADMIN_JWT_SECRET`
+- `CLOUDINARY_API_SECRET`
+
+Never prefix them with `NEXT_PUBLIC_` or `EXPO_PUBLIC_`. Anything bundled into the mobile app is public.
+
+Server-only modules import `"server-only"`.
+
+## 7.5 Transport
+
+- Production API uses HTTPS only.
+- Native apps do not need CORS. Do not add permissive CORS headers to admin endpoints.
+
+---
+
+# 8. BACKEND DEVELOPMENT (NEXT.JS)
+
+The Next.js project is the only backend.
+
+- Customer features use Server Actions and Server Components.
+- The mobile admin app uses Route Handlers under `app/api/v1/admin/`.
+- Both call the same functions in `lib/`, so business rules exist once.
+
+## 8.1 Admin REST API
+
+All endpoints are JSON, authenticated with a bearer token (except login and refresh), and validated with Zod.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/v1/admin/auth/login` | Log in, receive tokens |
+| POST | `/api/v1/admin/auth/refresh` | Rotate tokens |
+| POST | `/api/v1/admin/auth/logout` | Revoke refresh token |
+| GET | `/api/v1/admin/auth/me` | Current admin profile |
+| GET | `/api/v1/admin/dashboard` | Statistics and recent activity |
+| GET | `/api/v1/admin/products` | List (search, filter, paginate) |
+| POST | `/api/v1/admin/products` | Create product |
+| GET | `/api/v1/admin/products/:id` | Product details with images |
+| PATCH | `/api/v1/admin/products/:id` | Update product |
+| DELETE | `/api/v1/admin/products/:id` | Permanent delete; product must be ARCHIVED first (409 otherwise) |
+| PUT | `/api/v1/admin/products/:id/images` | Replace image list and order |
+| GET | `/api/v1/admin/categories` | List categories |
+| POST | `/api/v1/admin/categories` | Create category |
+| PATCH | `/api/v1/admin/categories/:id` | Update category |
+| DELETE | `/api/v1/admin/categories/:id` | Delete if no products assigned |
+| GET | `/api/v1/admin/inventory` | Low-stock and out-of-stock products |
+| GET | `/api/v1/admin/inventory/movements` | Stock history (paginated, optional productId) |
+| POST | `/api/v1/admin/inventory/adjust` | Set `newQuantity` or apply `changeAmount`, with reason |
+| POST | `/api/v1/admin/uploads/sign` | Get Cloudinary upload signature |
+| DELETE | `/api/v1/admin/uploads?publicId=...` | Discard an uploaded image not attached to a product |
+| GET | `/api/v1/admin/settings` | Read business details |
+| PATCH | `/api/v1/admin/settings` | Update business details |
+| GET | `/api/v1/admin/placements` | All hand-picked product lists |
+| GET | `/api/v1/admin/placements/:slot` | One list |
+| PUT | `/api/v1/admin/placements/:slot` | Replace a list: `{ productIds }` in display order |
+| GET | `/api/v1/admin/content` | Editable sections with labels and last save time |
+| GET | `/api/v1/admin/content/:key` | One section (design defaults when never saved) |
+| PUT | `/api/v1/admin/content/:key` | Save a whole section (validated) |
+| DELETE | `/api/v1/admin/content/:key` | Reset a section to the design defaults |
+| GET, POST | `/api/v1/admin/lookbook` | List / add lookbook photos |
+| PATCH, DELETE | `/api/v1/admin/lookbook/:id` | Update / delete a photo |
+| PUT | `/api/v1/admin/lookbook/order` | Reorder: `{ ids }` |
+| GET, POST | `/api/v1/admin/faqs` | List / add FAQs |
+| PATCH, DELETE | `/api/v1/admin/faqs/:id` | Update / delete a FAQ |
+| PUT | `/api/v1/admin/faqs/order` | Reorder FAQs |
+| GET, POST | `/api/v1/admin/services` | List / add wedding services |
+| PATCH, DELETE | `/api/v1/admin/services/:id` | Update / delete a service |
+| PUT | `/api/v1/admin/services/order` | Reorder services |
+| GET | `/api/v1/admin/messages` | Contact messages (filter by status, paginated) |
+| GET, PATCH, DELETE | `/api/v1/admin/messages/:id` | Read / set status / delete a message |
+
+`POST /api/v1/admin/uploads/sign?purpose=content` signs uploads into the content folder (banners, lookbook, services); the default `purpose=product` signs into the product folder.
+
+Response conventions:
+- Success: `{ "data": ... }`, with `{ "data": [...], "meta": { "page", "pageSize", "total" } }` for lists.
+- Error: `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "fields": { ... } } }`.
+- Status codes: 200, 201, 204, 400, 401, 403, 404, 409, 422, 429, 500.
+- Never return stack traces or internal error messages.
+
+## 8.2 Customer Wishlist
+
+Works with or without an account:
+
+- Guests: stored in the browser (`localStorage`, key `angika-wishlist`), holding only product IDs and slugs, at most 50 items. Names, prices, images and availability are re-read from the database, as for the cart (Section 8.6).
+- Customers: stored in the database (`WishlistItem`) through Server Actions (`lib/db/wishlist.ts` + actions) and read in Server Components.
+- On login, the browser wishlist is merged into the account wishlist (duplicates ignored) and then cleared from the browser.
+- Add product to wishlist (idempotent).
+- Remove product from wishlist.
+- List wishlist with product name, SKU, main image, price and availability.
+- Wishlist count in the header.
+
+## 8.3 Product, Category and Inventory Rules
+
+- Product CRUD, search, filter and pagination.
+- Category delete blocked while products are assigned (409).
+- Every stock change writes the `Product` update and its `InventoryMovement` row in one transaction.
+- Slugs and SKUs are unique; conflicts return 409.
+
+## 8.4 Cache Invalidation
+
+- Public reads in `lib/db/*` use `"use cache"` with `cacheTag`.
+- Admin Route Handlers call `revalidateTag(tag, "max")` after every change, so the website reflects updates from the mobile app.
+- Customer Server Actions call `updateTag(...)` for wishlist changes.
+- Wishlist data is per-user and must never be stored in a shared cache.
+
+## 8.5 Validation
+
+Use Zod v4 schemas in `lib/validations/`. Validate on the server:
+- Product names, prices, stock quantities, slugs, SKUs, category IDs.
+- Image metadata (format, size, Cloudinary public ID belongs to the app's folder).
+- Customer email or phone number and one-time code input.
+- Settings fields (WhatsApp number digits only, valid URLs).
+
+The mobile app may validate for user experience, but server validation is authoritative.
+
+## 8.6 Cart
+
+- Stored in the browser (`localStorage`, key `angika-cart`) so it works without login. Logic lives in a client hook (`hooks/use-cart.ts`); the header count reads from it.
+- Each entry holds only `productId`, `slug` and `quantity`. Names, prices, images and availability are always re-read from the database when the cart page loads, so stale or edited browser data cannot change what is sent.
+- Items that are no longer `PUBLISHED` or are out of stock are shown as unavailable and left out of the WhatsApp message.
+- Quantity is between 1 and 10 per item. The cart holds at most 20 different products.
+- The cart is never written to the server or to a shared cache. Sending it on WhatsApp does not clear it; the customer removes items or clears it.
+
+---
+
+## 8.7 Website Content Management
+
+Managed from the admin app through the endpoints in 8.1; public reads live in `lib/db/content.ts` (cached, tagged) and are invalidated by `lib/admin/revalidate.ts`.
+
+- Hand-picked lists (`ProductPlacement`): home Bestsellers (up to 12), home Kurtis (4), home Sarees (4), Exclusive Top Selling (12). A list is replaced as a whole, in order. An empty list hides its section.
+- Editable sections (`PageContent`): announcement bar, home hero (text, buttons, counters, image, scrolling highlights), bestsellers/kurtis/sarees headings and chips, our story, quality pillars (exactly four), lookbook heading, Shop/Exclusive/Contact banners, wedding services intro and steps, top selling heading. Admins edit content within fixed fields; they cannot change layouts. A saved section that no longer matches its schema falls back to the defaults.
+- Content images are uploaded with `purpose=content`; the server checks each new image in Cloudinary and deletes images a section no longer uses.
+- Lookbook photos, FAQs and wedding services are ordered lists with a published switch.
+- Contact form (`lib/actions/contact.ts`): validated, rate-limited (5 per hour per IP) and protected by a honeypot field; messages appear in the admin app with status NEW → READ → ARCHIVED and an unread count on the dashboard.
+- Public product lookup for browser-stored items: `GET /api/products/lookup?ids=...` returns only PUBLISHED products.
+- Demo data: `npm run db:seed:demo` loads the original design's products, lists, lookbook, FAQs, services and business details. Remove demo products before launch.
+
+# 9. CLOUDINARY IMAGE MANAGEMENT
+
+Images are uploaded from the mobile admin app using signed direct uploads.
+
+Workflow:
+
+1. Admin picks images from the camera or gallery (`expo-image-picker`).
+2. The app checks format (JPEG, PNG, WebP, HEIC) and size (max 10 MB) and compresses large images.
+3. The app calls `POST /api/v1/admin/uploads/sign`. The server returns a timestamp, signature, API key, cloud name and fixed folder.
+4. The app uploads the file directly to Cloudinary with that signature.
+5. The app sends the returned `secure_url` and `public_id` to `PUT /api/v1/admin/products/:id/images`.
+6. The server verifies the public ID is in the app's Cloudinary folder and saves the metadata.
+7. The website displays the images through `next/image`.
+
+Requirements:
+- Multiple images per product.
+- Main image selection (`displayOrder = 0`).
+- Reordering, replacement and deletion.
+- Deleting an image removes it from Cloudinary as well as the database.
+- The API secret never leaves the server.
+- `next.config.ts` allows only the project's Cloudinary domain.
+
+---
+
+# 10. MOBILE ADMIN APP (REACT NATIVE)
+
+## 10.1 Screens
+
+```text
+(auth)/login                 Admin login
+(tabs)/index                 Dashboard
+(tabs)/products              Product list (search, filter, infinite scroll)
+(tabs)/products/new          Create product
+(tabs)/products/[id]         Edit product, images, visibility, availability
+(tabs)/categories            Category list, create, edit, delete
+(tabs)/inventory             Low stock, out of stock, adjust stock, history
+(tabs)/settings              Business details, admin profile, logout
+```
+
+## 10.2 Dashboard
+
+- Total products.
+- Available products.
+- Low-stock products.
+- Out-of-stock products.
+- Hidden products.
+- Recently added products.
+- Recent inventory changes.
+
+## 10.3 App Requirements
+
+- Single API client in `admin-app/lib/api.ts` that attaches the access token, refreshes it on 401 once, and logs out if refresh fails.
+- TanStack Query for fetching, caching, pull-to-refresh and invalidation after mutations.
+- Loading, empty and error states on every screen.
+- Confirmation dialogs before delete and archive.
+- Clear message when offline; no silent failures.
+- API base URL from `EXPO_PUBLIC_API_URL`.
+- Android first; iOS supported by the same code.
+
+## 10.4 Distribution
+
+- Development: Expo Go or a development build against the local Next.js server (use the computer's LAN IP, not `localhost`).
+- Admin devices: internal EAS build (Android APK). App store release is optional.
+
+---
+
+# 11. PUBLIC WEBSITE (NEXT.JS)
+
+## 11.1 Routes
+
+```text
+/                       Homepage
+/products               Product listing, search and filters
+/products/[slug]        Product details
+/categories/[slug]      Category page
+/about                  About (from SiteSettings)
+/contact                Contact (from SiteSettings)
+/login                  Customer login (email or phone + one-time code)
+/register               Customer sign-up (email or phone + one-time code)
+/account                Customer profile (login required)
+/wishlist               Wishlist (no login needed; browser for guests, account for customers)
+/cart                   Cart (no login; stored in the browser)
+```
+
+There are no `/admin` routes on the website.
+
+## 11.2 Features
+
+- Responsive homepage.
+- Product listing, details, categories, search and filters.
+- Availability badges.
+- Related products.
+- Wishlist heart button on product cards and product pages.
+- "Order on WhatsApp" button on product cards, product pages and wishlist items.
+- "Add to cart" button on product cards, product pages and wishlist items.
+- Cart page with quantity controls, remove, subtotal and a "Send cart on WhatsApp" button.
+- Header shows wishlist and cart counts, and a login link or a profile dropdown (Profile, Logout).
+- On mobile, a menu button opens the navigation panel.
+- SEO metadata, sitemap and robots (account pages are `noindex`).
+
+Public product data is fetched from PostgreSQL through server-side data-access functions. Customer session data is read inside `<Suspense>`.
+
+---
+
+# 12. WHATSAPP ORDERING
+
+## 12.1 Single Product
+
+When a customer orders a product, the website generates a product-specific WhatsApp message.
+
+Required content:
+- Product name.
+- Product ID (the product SKU).
+- Product image URL (main image).
+
+Also included:
+- Product page URL.
+
+Example:
+
+```text
+Hello, I would like to order this product.
+
+Product: Classic Silver Watch
+Product ID: SKU-1042
+
+Image:
+https://res.cloudinary.com/<cloud>/image/upload/.../watch.jpg
+
+Link:
+https://yourstore.com/products/classic-silver-watch
+```
+
+Use:
+
+```text
+https://wa.me/<WHATSAPP_NUMBER>?text=<ENCODED_MESSAGE>
+```
+
+Rules:
+- Build the message in `lib/whatsapp.ts` and encode it with `encodeURIComponent`.
+- Number comes from `SiteSettings.whatsappNumber`, falling back to `WHATSAPP_NUMBER`.
+- Open in a new tab on desktop; WhatsApp app on mobile.
+- Hide the button for products that are `OUT_OF_STOCK` or `UNAVAILABLE`, or show it as "Ask about availability" with an adjusted message.
+- The customer sends the message manually.
+
+## 12.2 Whole Cart
+
+The cart page sends every available cart item in one message.
+
+Required content for each item:
+- Product name.
+- Product ID (SKU).
+- Quantity and unit price.
+- Product image URL (main image).
+- Product page URL.
+
+Also included: the number of items and the cart total.
+
+Example:
+
+```text
+Hello, I would like to order these items from my cart.
+
+1. Aparajita Neel Jamdani Saree
+   Product ID: SKU-1042
+   Qty: 1 × ₹4,499
+   Image: https://res.cloudinary.com/<cloud>/image/upload/.../aparajita.jpg
+   Link: https://yourstore.com/products/aparajita-neel-jamdani-saree
+
+2. Sonartari Golden Silk Kurti
+   Product ID: SKU-2210
+   Qty: 2 × ₹1,850
+   Image: https://res.cloudinary.com/<cloud>/image/upload/.../sonartari.jpg
+   Link: https://yourstore.com/products/sonartari-golden-silk-kurti
+
+Items: 3
+Total: ₹8,199
+```
+
+Rules:
+- Build it with `buildCartMessage()` in `lib/whatsapp.ts`, using names, SKUs, prices and image URLs read from the database, never from browser storage.
+- Leave out unavailable items, and tell the customer on the cart page which items were left out.
+- WhatsApp shows each image as a link, not as an attached photo. Attaching photos needs the WhatsApp Business API (Section 18).
+- Keep the encoded URL under about 2,000 characters: if it is longer, drop the page links first, then the image URLs. Always keep names, SKUs and quantities.
+- The number, new-tab and manual-send rules of 12.1 apply.
+
+---
+
+# 13. DEVELOPMENT PHASES
+
+## Phase 1: Architecture and Planning
+- Confirm this SOP.
+- Finalize database changes (Customer, WishlistItem, AdminRefreshToken, SiteSettings).
+- Define the admin API contract (`types/api.ts`).
+
+Deliverable: Approved architecture.
+
+## Phase 2: Project Initialization
+- Next.js project with TypeScript, Tailwind v4, shadcn/ui (done in v2).
+- Create `admin-app/` with Expo, Expo Router, TypeScript and NativeWind.
+- Exclude `admin-app` from the root `tsconfig.json` and ESLint config.
+- Configure GitHub.
+
+Deliverable: Both projects run locally.
+
+## Phase 3: Database Integration
+- Neon project and `DATABASE_URL`.
+- Update Prisma schema with the new models.
+- Run migrations and seed the first admin and `SiteSettings` row.
+
+Deliverable: Functional database.
+
+## Phase 4: Authentication
+- Customer sign-up, login and logout with Auth.js and one-time codes (email and SMS).
+- Admin token login, refresh and logout endpoints.
+- `requireAdminToken()` helper and role checks.
+- Rate limiting on code requests and verification.
+
+Deliverable: Both auth systems working and tested.
+
+## Phase 5: Admin API
+- Products, categories, inventory, uploads, settings and dashboard endpoints.
+- Zod validation, error format, pagination.
+- Cache invalidation for storefront tags.
+
+Deliverable: Complete, tested REST API.
+
+## Phase 6: Mobile Admin App
+- Login and secure token storage.
+- Dashboard, products, images, categories, inventory, settings screens.
+- API client with token refresh.
+
+Deliverable: Functional admin app on an Android device.
+
+## Phase 7: Public Website
+- Homepage, listing, details, categories, search, filters.
+- About and contact pages from `SiteSettings`.
+- Responsive layouts and SEO.
+
+Deliverable: Functional storefront.
+
+## Phase 8: Customer Accounts and Wishlist
+- Login and sign-up pages (email or phone, one-time code, "Continue without login").
+- Profile page (`/account`): view and update name, email and phone.
+- Wishlist add, remove and list, for guests (browser) and customers (database), merged on login.
+- Header profile dropdown (Profile, Logout), wishlist count and mobile menu.
+
+Deliverable: Working customer accounts and wishlist.
+
+## Phase 9: WhatsApp Ordering
+- Message builder with image URL, product ID and name.
+- Order buttons on cards, product page and wishlist.
+- Cart: `hooks/use-cart.ts` (browser storage), "Add to cart" buttons, header cart count and the `/cart` page.
+- Cart message builder (`buildCartMessage()`) and "Send cart on WhatsApp", with items re-read from the database.
+
+Deliverable: Working WhatsApp ordering for single products and the whole cart.
+
+## Phase 10: Remove Web Admin (done)
+- Deleted `app/admin/`, `components/admin/` and the cookie-based upload route. They held placeholders only.
+- Update `proxy.ts`, `AGENTS.md` and `README.md`.
+
+Deliverable: Website contains no admin UI.
+
+## Phase 11: Testing
+- Customer auth, wishlist, cart, WhatsApp ordering (single product and whole cart).
+- Admin auth, token refresh, role checks.
+- Product, category, image and inventory operations from the app.
+- Storefront updates after admin changes.
+- Security and responsive testing.
+
+Deliverable: Verified system.
+
+## Phase 12: Deployment
+- Deploy the Next.js app to Vercel with production environment variables.
+- Apply production migrations with `npm run db:deploy`.
+- Point the admin app's production profile at the live API URL.
+- Build and install the admin APK with EAS.
+- Verify end to end in production.
+
+Deliverable: Live website and installed admin app.
+
+---
+
+# 14. ENVIRONMENT VARIABLES
+
+## 14.1 Next.js (`.env.local`, Vercel)
+
+```env
+DATABASE_URL=""
+
+CLOUDINARY_CLOUD_NAME=""
+CLOUDINARY_API_KEY=""
+CLOUDINARY_API_SECRET=""
+
+# Auth.js (customer sessions)
+AUTH_SECRET=""
+AUTH_URL=""
+
+# Mobile admin API access tokens (different value from AUTH_SECRET)
+ADMIN_JWT_SECRET=""
+
+# Fallback when SiteSettings.whatsappNumber is empty
+WHATSAPP_NUMBER=""
+
+# MSG91: one-time login codes (SMS + email)
+MSG91_AUTH_KEY=""
+MSG91_SMS_TEMPLATE_ID=""
+MSG91_EMAIL_TEMPLATE_ID=""
+MSG91_EMAIL_DOMAIN=""
+MSG91_EMAIL_FROM=""
+
+NEXT_PUBLIC_SITE_URL=""
+
+# Used only by `npm run db:seed`; remove after seeding
+SEED_ADMIN_NAME=""
+SEED_ADMIN_EMAIL=""
+SEED_ADMIN_PASSWORD=""
+```
+
+## 14.2 Admin App (`admin-app/.env`, `eas.json`)
+
+```env
+# Public by design: bundled into the app
+EXPO_PUBLIC_API_URL="https://yourstore.com"
+```
+
+Requirements:
+- Never commit `.env.local` or `admin-app/.env`.
+- Keep `.env.example` files with placeholders only.
+- Store production secrets in Vercel; store app build variables in EAS.
+- Never put secrets in `NEXT_PUBLIC_` or `EXPO_PUBLIC_` variables.
+- Rotate any credential that is exposed.
+
+---
+
+# 15. CLAUDE CODE DEVELOPMENT RULES
+
+## 15.1 Frontend From Figma: Static First
+
+This applies to all UI work: the Next.js website and the React Native admin app.
+
+When a Figma design is shared:
+
+1. Build the UI exactly as designed: layout, spacing, typography, colours, states shown in the frame, and responsive behaviour.
+2. Keep it static. Hard-code the text, images and sample values seen in the design directly in the markup.
+3. Do not add props, component APIs or configuration objects for content.
+4. Do not fetch data, call Server Actions or APIs, read the session, or add state beyond what pure visual interaction needs (for example opening a menu).
+5. Do not connect forms, buttons or links to backend logic. Links may point to their final routes.
+6. Splitting a large screen into files is fine, but those components take no props.
+7. Make the UI dynamic only when explicitly asked. At that point, add props, connect it to `lib/` functions, Server Actions or the admin API, and replace the hard-coded values.
+
+## 15.2 Backend: Free Hand
+
+Backend work is not limited by 15.1. This covers the database, Prisma, `lib/`, Server Actions, Route Handlers, the admin API, authentication, validation, caching and integrations. Claude Code may build whatever is necessary there to meet this SOP, following the security rules in Section 7. Approval is still required for destructive database operations and production data changes.
+
+## 15.3 General Rules
+
+1. Follow the folder structure in Section 3.
+2. Never introduce a `src/` directory.
+3. Use Tailwind CSS v4 on the web and NativeWind on mobile.
+4. Inspect existing files before modifying them.
+5. Read the Next.js docs for the installed version (`node_modules/next/dist/docs/`) and the Expo docs for the installed SDK before using framework features.
+6. Do not modify working configurations without reason.
+7. Keep business logic in `lib/`, not in UI components or Route Handlers.
+8. Maintain strict TypeScript in both projects.
+9. Validate on the server.
+10. Every admin Route Handler authenticates the bearer token itself.
+11. Never expose secrets to either client.
+12. Implement and verify one phase at a time. For the web: `npm run typecheck`, `npm run lint`, `npm run build`. For the app: `npx tsc --noEmit` and `npx expo-doctor` in `admin-app/`.
+13. Explain important architectural decisions.
+14. Fix errors before proceeding.
+15. Commit stable milestones.
+16. Keep documentation current.
+
+Request approval before destructive database operations, major architectural changes or production data changes.
+
+---
+
+# 16. TESTING AND QUALITY ASSURANCE
+
+## Customer Accounts
+- [ ] Sign-up and login work with an email code and with a phone (SMS) code.
+- [ ] A correct code for a new email or phone creates the account; for a known one it logs in.
+- [ ] Codes expire after 10 minutes, work only once, and lock after 5 wrong guesses.
+- [ ] Error messages do not reveal whether an account exists.
+- [ ] `/account` requires login; every other page works without it.
+- [ ] Rate limiting blocks repeated code requests and guesses.
+
+## Wishlist
+- [ ] Add and remove work and are idempotent, logged in or not.
+- [ ] A guest wishlist survives page reloads and is merged into the account on login.
+- [ ] An account wishlist persists across sessions and devices.
+- [ ] A customer cannot see or change another customer's wishlist.
+- [ ] Hidden or archived products show as unavailable.
+
+## Admin Authentication (API)
+- [ ] Login returns access and refresh tokens.
+- [ ] Requests without a valid token return 401.
+- [ ] Expired access token is refreshed automatically by the app.
+- [ ] Refresh token rotation works; reused tokens are rejected.
+- [ ] Logout revokes the refresh token.
+- [ ] Customer sessions cannot call admin endpoints.
+- [ ] Deactivated admins are blocked.
+
+## Product Management (App)
+- [ ] Products can be created, edited, archived and deleted.
+- [ ] Images upload from camera and gallery.
+- [ ] Image order and main image work.
+- [ ] Categories work, including delete protection.
+- [ ] Search, filter and pagination work.
+
+## Inventory
+- [ ] Stock adjustments update quantity and history together.
+- [ ] Low-stock and out-of-stock lists are correct.
+- [ ] Visibility and availability controls work.
+
+## Website
+- [ ] Products load from the database.
+- [ ] Changes from the app appear on the website.
+- [ ] Product details, categories and search work.
+- [ ] About and contact show SiteSettings values.
+- [ ] Mobile responsiveness and SEO metadata are correct.
+
+## WhatsApp
+- [ ] Correct product name.
+- [ ] Correct product ID (SKU).
+- [ ] Correct main image URL.
+- [ ] Correct product link.
+- [ ] Correct WhatsApp number (settings, then env fallback).
+- [ ] WhatsApp opens on desktop and mobile.
+
+## Cart
+- [ ] Add, change quantity and remove work without login.
+- [ ] The cart survives a page reload in the same browser.
+- [ ] The header cart count matches the cart.
+- [ ] Names, prices and images on `/cart` come from the database, not browser storage.
+- [ ] Unavailable items are flagged and left out of the WhatsApp message.
+- [ ] "Send cart on WhatsApp" lists every item's name, SKU, quantity, price, image URL and link, plus the total.
+
+## Deployment
+- [ ] Environment variables configured on Vercel and EAS.
+- [ ] Production migrations completed.
+- [ ] HTTPS works.
+- [ ] Admin app connects to the production API.
+- [ ] Images load.
+- [ ] Errors are handled without leaking details.
+
+---
+
+# 17. MAINTENANCE
+
+## Daily / As Required
+- Update stock and add products from the admin app.
+- Respond to WhatsApp orders.
+
+## Weekly
+- Review low-stock and out-of-stock products.
+- Check application errors.
+- Monitor Cloudinary storage.
+
+## Monthly
+- Review database and hosting usage.
+- Verify backups and test restoration.
+- Review admin accounts and revoke unused devices.
+- Update dependencies (Next.js, Prisma, Expo SDK) carefully.
+- Review security.
+
+Maintain database backups independently of GitHub.
+
+---
+
+# 18. FUTURE ENHANCEMENTS
+
+- Google sign-in for customers.
+- Push notifications to admins for low stock (Expo Notifications).
+- Customer enquiry and order history.
+- WhatsApp Business API.
+- Online checkout and payments.
+- Attaching product photos to WhatsApp messages (needs the WhatsApp Business API).
+- Sales analytics.
+- Product variants.
+- Barcode and QR scanning in the admin app.
+- Product discounts.
+- Shared types package between web and app (monorepo workspaces).
+
+---
+
+# 19. PROJECT COMPLETION CRITERIA
+
+The system is complete when:
+
+1. Customers can sign up, log in and log out with an email or phone one-time code, and can use the site without logging in.
+2. Visitors and customers can add, view and remove wishlist items.
+3. WhatsApp ordering sends the correct image URL, product ID and name, for a single product and for the whole cart.
+4. The website shows only published database products.
+5. Admins can log in securely in the React Native app.
+6. Admins can manage products, images, categories, stock and business details from the app.
+7. App changes appear on the website.
+8. The website contains no admin UI.
+9. Secrets are never exposed to the browser or the app.
+10. The website is live on Vercel and the admin app is installed on admin devices.
+11. Backup and recovery procedures are established.
+12. Folder and styling standards are maintained.
+
+---
+
+**END OF SOP**
+
+Document Version: 3.1
+Reference Project: aadevstudio.zip
+Web: Next.js App Router + Tailwind CSS v4
+Admin: React Native (Expo) + NativeWind
+Development Assistant: Claude Code

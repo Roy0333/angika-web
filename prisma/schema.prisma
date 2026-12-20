@@ -1,0 +1,367 @@
+// Prisma schema for the product catalogue and inventory system.
+// The database is the single source of truth for products (SOP §6).
+// After changing this file run `npm run db:generate` (and `npm run db:migrate` in development).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ===================== Enums =====================
+
+/// Whether a product can currently be bought/enquired about.
+/// Managed separately from visibility (SOP §6.2).
+enum Availability {
+  AVAILABLE
+  OUT_OF_STOCK
+  UNAVAILABLE
+}
+
+/// Whether a product is shown on the public website.
+enum Visibility {
+  PUBLISHED
+  HIDDEN
+  ARCHIVED
+}
+
+/// Admin roles for the mobile admin app. SUPER_ADMIN is reserved for managing other admins (SOP §18).
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+}
+
+/// Why a stock quantity changed.
+enum InventoryReason {
+  INITIAL_STOCK
+  RESTOCK
+  SALE
+  MANUAL_ADJUSTMENT
+  DAMAGED
+  RETURN
+  CORRECTION
+}
+
+/// Which card design and filters a product uses on the website.
+enum ProductType {
+  SAREE
+  KURTI
+  OTHER
+}
+
+/// Hand-picked product lists on the website, ordered by ProductPlacement.position.
+enum PlacementSlot {
+  HOME_BESTSELLERS
+  HOME_KURTIS
+  HOME_SAREES
+  EXCLUSIVE_TOP_SELLING
+}
+
+/// How a one-time login code is delivered (SOP §7.1).
+enum OtpChannel {
+  EMAIL
+  SMS
+}
+
+/// Contact form messages, triaged from the admin app.
+enum MessageStatus {
+  NEW
+  READ
+  ARCHIVED
+}
+
+// ===================== Models =====================
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id                Int                 @id @default(autoincrement())
+  name              String
+  slug              String              @unique
+  description       String?
+  /// One or two sentences for cards and the top of the product page.
+  shortDescription  String?
+  productType       ProductType         @default(SAREE)
+  /// Stored as a fixed-point decimal to avoid floating point rounding on prices.
+  price             Decimal             @db.Decimal(10, 2)
+  /// Original price (MRP), shown struck through when higher than price.
+  compareAtPrice    Decimal?            @db.Decimal(10, 2)
+  sku               String              @unique
+  /// Small caps line above the name, e.g. "Dhakai Jamdani".
+  styleLabel        String?
+  /// Where it is woven, e.g. "Phulia handloom".
+  origin            String?
+  /// Tag on the photo, e.g. "Bestseller", "Puja hit".
+  badge             String?
+  /// Kurtis: one-line styling suggestion.
+  styleTip          String?
+  /// Fabric/craft details as [{ "label": "Fabric", "value": "Fine cotton" }, ...].
+  specs             Json?
+  careInstructions  String[]            @default([])
+  /// Lowercase filter tags, e.g. "jamdani", "festive", "indigo". Used by shop filters and section chips.
+  tags              String[]            @default([])
+  /// Display rating maintained by the admin (no review system yet), e.g. 4.9 from 48 reviews.
+  ratingValue       Decimal?            @db.Decimal(2, 1)
+  ratingCount       Int?
+  categoryId        String?
+  category          Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  stockQuantity     Int                 @default(0)
+  lowStockThreshold Int                 @default(5)
+  availability      Availability        @default(AVAILABLE)
+  visibility        Visibility          @default(HIDDEN)
+  images            ProductImage[]
+  inventoryMoves    InventoryMovement[]
+  wishlistedBy      WishlistItem[]
+  placements        ProductPlacement[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([categoryId])
+  @@index([visibility, availability])
+  @@index([stockQuantity])
+  @@index([productType])
+  @@index([tags], type: Gin)
+}
+
+/// A product in one of the website's hand-picked lists (home bestsellers, kurtis, sarees, exclusive top selling).
+model ProductPlacement {
+  id        String        @id @default(cuid())
+  slot      PlacementSlot
+  productId Int
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  position  Int
+
+  @@unique([slot, productId])
+  @@index([slot, position])
+}
+
+model ProductImage {
+  id                 String  @id @default(cuid())
+  productId          Int
+  product            Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  imageUrl           String
+  cloudinaryPublicId String  @unique
+  altText            String?
+  /// 0 is the main image; lower numbers are shown first.
+  displayOrder       Int     @default(0)
+
+  @@index([productId, displayOrder])
+}
+
+/// Administrators. They sign in only through the mobile admin app with bearer tokens (SOP §7.2).
+model Admin {
+  id             String              @id @default(cuid())
+  name           String
+  email          String              @unique
+  passwordHash   String
+  role           AdminRole           @default(ADMIN)
+  /// false blocks login and token refresh immediately.
+  isActive       Boolean             @default(true)
+  inventoryMoves InventoryMovement[]
+  refreshTokens  AdminRefreshToken[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+}
+
+/// Refresh tokens for the mobile admin app. Only a SHA-256 hash is stored.
+/// Rotated on every refresh. Tokens from one login share a familyId so a reused token can revoke the whole family.
+model AdminRefreshToken {
+  id         String    @id @default(cuid())
+  adminId    String
+  admin      Admin     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  familyId   String
+  deviceName String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([adminId])
+  @@index([familyId])
+}
+
+/// Website customers. Passwordless: they sign up and log in with an email or phone one-time code (SOP §7.1).
+/// At least one of email or phone is set. They can only manage their own wishlist.
+model Customer {
+  id              String         @id @default(cuid())
+  name            String?
+  /// Stored lowercase.
+  email           String?        @unique
+  /// E.164, e.g. +916295351954.
+  phone           String?        @unique
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
+  wishlist        WishlistItem[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+/// One-time login codes. Only a hash is stored; a code expires after 10 minutes, works once and allows 5 guesses.
+model OtpCode {
+  id         String     @id @default(cuid())
+  channel    OtpChannel
+  /// Normalised email (lowercase) or phone (E.164).
+  identifier String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int        @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  @@index([identifier, createdAt])
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, productId])
+  @@index([customerId, createdAt])
+}
+
+/// Business details editable from the admin app. Single row with id "default".
+model SiteSettings {
+  id             String   @id @default("default")
+  businessName   String
+  tagline        String?
+  aboutText      String?
+  /// Digits only, international format. Falls back to WHATSAPP_NUMBER when empty.
+  whatsappNumber String?
+  contactEmail   String?
+  contactPhone   String?
+  ownerName      String?
+  /// Street line, e.g. "Arabinda Park Lane 1".
+  address        String?
+  city           String?
+  region         String?
+  postalCode     String?
+  /// Search text for the Google Map embed and directions; defaults to the full address.
+  mapQuery       String?
+  /// e.g. "Mon – Sat, 11 AM – 8 PM".
+  openingHours   String?
+  /// Footer delivery line, e.g. "Pan-India delivery by Delhivery."
+  deliveryNote   String?
+  instagramUrl   String?
+  facebookUrl    String?
+  youtubeUrl     String?
+  updatedAt      DateTime @updatedAt
+}
+
+/// Editable website text and images, one row per section (e.g. "home.hero"). `data` is checked against the
+/// section's Zod schema in lib/content/schemas.ts, so admins can change content but not break the layout.
+model PageContent {
+  key       String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}
+
+/// Photos in the home page "#BouByAngika" lookbook.
+model LookbookPhoto {
+  id                 String   @id @default(cuid())
+  imageUrl           String
+  cloudinaryPublicId String   @unique
+  altText            String
+  /// Headline on the photo, e.g. "Pandal Hopping in Sneaker Drapes".
+  caption            String
+  /// Small tag on the photo, e.g. "Maddox Square • Saptami night".
+  location           String?
+  /// Instagram handle credited on the photo, without "@".
+  handle             String?
+  /// What they are wearing, e.g. "our Alpana Dhakai" (shown as "@handle in our Alpana Dhakai").
+  wearing            String?
+  position           Int      @default(0)
+  isPublished        Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([isPublished, position])
+}
+
+/// Questions on the contact page.
+model FaqItem {
+  id          String   @id @default(cuid())
+  question    String
+  answer      String
+  position    Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, position])
+}
+
+/// Personalised wedding pieces on the Exclusive page (biyer piri, gach kouto, ...).
+model WeddingService {
+  id                 String   @id @default(cuid())
+  name               String
+  /// Name in Bengali script, e.g. "বিয়ের পিঁড়ি".
+  bengaliName        String?
+  description        String
+  /// e.g. "Made to order", "Painted at your home".
+  note               String?
+  imageUrl           String?
+  cloudinaryPublicId String?  @unique
+  position           Int      @default(0)
+  isPublished        Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([isPublished, position])
+}
+
+/// Messages sent from the contact page form.
+model ContactMessage {
+  id            String        @id @default(cuid())
+  name          String
+  email         String
+  phone         String?
+  subject       String
+  message       String
+  whatsappOptIn Boolean       @default(false)
+  status        MessageStatus @default(NEW)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// Fixed-window counters for rate limiting logins, one-time codes and the contact form. Stored in the database
+/// so limits hold across serverless instances.
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
+
+model InventoryMovement {
+  id               String          @id @default(cuid())
+  productId        Int
+  product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  previousQuantity Int
+  newQuantity      Int
+  changeAmount     Int
+  reason           InventoryReason
+  note             String?
+  adminId          String?
+  admin            Admin?          @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  createdAt        DateTime        @default(now())
+
+  @@index([productId, createdAt])
+  @@index([createdAt])
+}

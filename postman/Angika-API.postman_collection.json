@@ -1,0 +1,1948 @@
+{
+  "info": {
+    "name": "Angika API",
+    "description": "All REST endpoints of the Angika backend. Full reference: API.md in the project.\n\n**Start here**\n1. Run `npm run dev` (baseUrl defaults to http://localhost:3000).\n2. Set the collection variables `adminEmail` and `adminPassword` (the SEED_ADMIN_* values from .env.local). Keep the password in the *Current value* column only, so it is never synced or exported.\n3. Run **Admin › Auth › Login**. It saves `accessToken` and `refreshToken`; every admin request uses the token automatically.\n4. The access token lasts 15 minutes. On a 401, run **Refresh token**.\n\nCreate requests save the new ID (productId, categoryId, faqId, lookbookId, serviceId) so the Get/Update/Delete requests after them work without copying IDs.\n\nResponses: success `{ data }` (lists add `meta`), errors `{ error: { code, message, fields? } }`.\n\nNot here: customer login, wishlist and contact form are Server Actions (no HTTP endpoint), see API.md section 4.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "productSlug",
+      "value": "aparajita-neel-jamdani-saree"
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "faqId",
+      "value": ""
+    },
+    {
+      "key": "lookbookId",
+      "value": ""
+    },
+    {
+      "key": "serviceId",
+      "value": ""
+    },
+    {
+      "key": "messageId",
+      "value": ""
+    },
+    {
+      "key": "slot",
+      "value": "HOME_BESTSELLERS"
+    },
+    {
+      "key": "contentKey",
+      "value": "site.announcement"
+    },
+    {
+      "key": "productPublicId",
+      "value": "product-catalog/products/REPLACE_WITH_UPLOADED_ID"
+    },
+    {
+      "key": "contentPublicId",
+      "value": "product-catalog/content/REPLACE_WITH_UPLOADED_ID"
+    }
+  ],
+  "item": [
+    {
+      "name": "Public (no login)",
+      "description": "Open endpoints used by the website. Only PUBLISHED products are returned.",
+      "item": [
+        {
+          "name": "List products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?q=jamdani&category=sarees&type=SAREE&tags=jamdani,festive&availability=AVAILABLE&minPrice=1000&maxPrice=5000&sort=newest&page=1&pageSize=12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "jamdani",
+                  "description": "Search name/description, exact SKU",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "sarees",
+                  "description": "Category slug",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "SAREE",
+                  "description": "SAREE | KURTI | OTHER",
+                  "disabled": true
+                },
+                {
+                  "key": "tags",
+                  "value": "jamdani,festive",
+                  "description": "Comma-separated; matches any",
+                  "disabled": true
+                },
+                {
+                  "key": "availability",
+                  "value": "AVAILABLE",
+                  "description": "AVAILABLE | OUT_OF_STOCK | UNAVAILABLE",
+                  "disabled": true
+                },
+                {
+                  "key": "minPrice",
+                  "value": "1000",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "5000",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "description": "newest | price-asc | price-desc | name | updated",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "pageSize",
+                  "value": "12",
+                  "description": "max 100",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Response: `{ products: ProductCardData[], total, page, pageCount }`.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categories"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Look up products by ID (cart / guest wishlist)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/lookup?ids=1,2,3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "lookup"
+              ],
+              "query": [
+                {
+                  "key": "ids",
+                  "value": "1,2,3",
+                  "description": "Up to 50 IDs. Missing IDs = no longer available",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Token-protected admin API (`/api/v1/admin`). Log in first.",
+      "item": [
+        {
+          "name": "Auth",
+          "description": "Access token 15 min; refresh token rotates on every refresh.",
+          "item": [
+            {
+              "name": "Login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"deviceName\": \"Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "pm.test('logged in', () => pm.response.to.have.status(200));",
+                      "if (body.data) {",
+                      "  pm.collectionVariables.set('accessToken', body.data.accessToken);",
+                      "  pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refresh token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Returns a new token pair; the old refresh token stops working. 401 = log in again.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (body.data) {",
+                      "  pm.collectionVariables.set('accessToken', body.data.accessToken);",
+                      "  pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Me (current admin)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "auth",
+                    "me"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Always 204.",
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "dashboard"
+              ]
+            },
+            "description": "`{ stats: { totalProducts, availableProducts, lowStockProducts, outOfStockProducts, hiddenProducts, newMessages }, recentProducts, recentMovements }`"
+          }
+        },
+        {
+          "name": "Products",
+          "description": "",
+          "item": [
+            {
+              "name": "List products",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/products?q=&category=&type=KURTI&tags=festive&visibility=PUBLISHED&stock=LOW_STOCK&availability=AVAILABLE&sort=updated&page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "products"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "",
+                      "description": "Search",
+                      "disabled": true
+                    },
+                    {
+                      "key": "category",
+                      "value": "",
+                      "description": "Category id or slug",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "KURTI",
+                      "description": "SAREE | KURTI | OTHER",
+                      "disabled": true
+                    },
+                    {
+                      "key": "tags",
+                      "value": "festive",
+                      "description": "Comma-separated",
+                      "disabled": true
+                    },
+                    {
+                      "key": "visibility",
+                      "value": "PUBLISHED",
+                      "description": "PUBLISHED | HIDDEN | ARCHIVED (archived only when asked)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "stock",
+                      "value": "LOW_STOCK",
+                      "description": "IN_STOCK | LOW_STOCK | OUT_OF_STOCK",
+                      "disabled": true
+                    },
+                    {
+                      "key": "availability",
+                      "value": "AVAILABLE",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sort",
+                      "value": "updated",
+                      "description": "newest | price-asc | price-desc | name | updated",
+                      "disabled": false
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20",
+                      "description": "max 100",
+                      "disabled": false
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create product",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/products",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "products"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Test Jamdani Saree\",\n  \"sku\": \"ANG-TEST-0001\",\n  \"price\": 3999,\n  \"compareAtPrice\": 4999,\n  \"productType\": \"SAREE\",\n  \"shortDescription\": \"Featherlight handwoven Jamdani with a woven border.\",\n  \"description\": \"Handwoven on a Phulia loom. Comes with an unstitched blouse piece.\",\n  \"styleLabel\": \"Dhakai Jamdani\",\n  \"origin\": \"Phulia handloom\",\n  \"badge\": \"New\",\n  \"specs\": [\n    {\n      \"label\": \"Fabric\",\n      \"value\": \"Cotton\"\n    },\n    {\n      \"label\": \"Length\",\n      \"value\": \"6.3 m with blouse piece\"\n    }\n  ],\n  \"careInstructions\": [\n    \"Dry clean the first time\",\n    \"Store wrapped in muslin\"\n  ],\n  \"tags\": [\n    \"jamdani\",\n    \"cotton\",\n    \"festive\"\n  ],\n  \"ratingValue\": 4.8,\n  \"ratingCount\": 12,\n  \"stockQuantity\": 5,\n  \"lowStockThreshold\": 2,\n  \"availability\": \"AVAILABLE\",\n  \"visibility\": \"HIDDEN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Required: name, sku, price. `slug` is generated when omitted. `stockQuantity` is the opening stock (create only)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body.data.id !== undefined) pm.collectionVariables.set(\"productId\", body.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get product",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "products",
+                    "{{productId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Update product",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "products",
+                    "{{productId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 3799,\n  \"compareAtPrice\": 4999,\n  \"badge\": \"Bestseller\",\n  \"visibility\": \"PUBLISHED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Send any subset of the product fields. Stock is changed with Inventory › Adjust stock."
+              }
+            },
+            {
+              "name": "Replace product images",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}/images",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "products",
+                    "{{productId}}",
+                    "images"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"images\": [\n    {\n      \"cloudinaryPublicId\": \"{{productPublicId}}\",\n      \"altText\": \"Front view of the saree\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Full ordered list (max 10); first = main image. Keep existing images by sending them again (with their `id`); left-out images are deleted. Upload first with Uploads › Sign upload (purpose=product)."
+              }
+            },
+            {
+              "name": "Archive product (before delete)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "products",
+                    "{{productId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"visibility\": \"ARCHIVED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete product",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/products/{{productId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "products",
+                    "{{productId}}"
+                  ]
+                },
+                "description": "Permanent. 409 unless the product is ARCHIVED."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Categories",
+          "description": "",
+          "item": [
+            {
+              "name": "List categories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "categories"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "categories"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Test Category\",\n  \"description\": \"Created from Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body.data.id !== undefined) pm.collectionVariables.set(\"categoryId\", body.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get category",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "categories",
+                    "{{categoryId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Update category",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "categories",
+                    "{{categoryId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Updated from Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete category",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "categories",
+                    "{{categoryId}}"
+                  ]
+                },
+                "description": "409 while any product (including archived) uses it."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inventory",
+          "description": "Every stock change is logged as an InventoryMovement.",
+          "item": [
+            {
+              "name": "Stock alerts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/inventory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "inventory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Adjust stock (+/-)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/inventory/adjust",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "inventory",
+                    "adjust"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"changeAmount\": 5,\n  \"reason\": \"RESTOCK\",\n  \"note\": \"New batch from Phulia\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "reason: INITIAL_STOCK | RESTOCK | SALE | MANUAL_ADJUSTMENT | DAMAGED | RETURN | CORRECTION"
+              }
+            },
+            {
+              "name": "Set exact stock",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/inventory/adjust",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "inventory",
+                    "adjust"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"newQuantity\": 10,\n  \"reason\": \"CORRECTION\",\n  \"note\": \"Stock take\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Stock history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/inventory/movements?productId={{productId}}&page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "inventory",
+                    "movements"
+                  ],
+                  "query": [
+                    {
+                      "key": "productId",
+                      "value": "{{productId}}",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Uploads (Cloudinary)",
+          "description": "1. Sign an upload here.\n2. POST the file to `uploadUrl` as form-data: file, api_key, timestamp, folder, signature (no Bearer token; it goes to Cloudinary).\n3. Send the returned `public_id` to the product images / content / lookbook / service request.",
+          "item": [
+            {
+              "name": "Sign upload (product image)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/uploads/sign?purpose=product",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "uploads",
+                    "sign"
+                  ],
+                  "query": [
+                    {
+                      "key": "purpose",
+                      "value": "product",
+                      "description": "product | content",
+                      "disabled": false
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Sign upload (content image)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/uploads/sign?purpose=content",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "uploads",
+                    "sign"
+                  ],
+                  "query": [
+                    {
+                      "key": "purpose",
+                      "value": "content",
+                      "description": "Banners, lookbook, wedding services",
+                      "disabled": false
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Discard unused product upload",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/uploads?publicId={{productPublicId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "uploads"
+                  ],
+                  "query": [
+                    {
+                      "key": "publicId",
+                      "value": "{{productPublicId}}",
+                      "description": "Product-folder image not attached to a product",
+                      "disabled": false
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Placements (hand-picked lists)",
+          "description": "Slots: HOME_BESTSELLERS (12), HOME_KURTIS (4), HOME_SAREES (4), EXCLUSIVE_TOP_SELLING (12).",
+          "item": [
+            {
+              "name": "All lists",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/placements",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "placements"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "One list",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/placements/{{slot}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "placements",
+                    "{{slot}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Replace list",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/placements/{{slot}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "placements",
+                    "{{slot}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productIds\": [\n    1,\n    2,\n    3\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Product IDs in display order; replaces the whole list. **Run 'One list' first and copy the current IDs**, or this example overwrites the live list."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page content",
+          "description": "Editable sections. Keys and fields: API.md section 3 / lib/content/schemas.ts.",
+          "item": [
+            {
+              "name": "List sections",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/content",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "content"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get section",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/content/{{contentKey}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "content",
+                    "{{contentKey}}"
+                  ]
+                },
+                "description": "Returns the design defaults when never saved."
+              }
+            },
+            {
+              "name": "Save section (announcement)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/content/site.announcement",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "content",
+                    "site.announcement"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"leftText\": \"মালদা • Bengal\",\n  \"message\": \"Free shipping above ₹1499 · Puja collection is live ✦ | Use code\",\n  \"code\": \"PUJO10\",\n  \"codeSuffix\": \"for 10% off\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Body = the whole section (these are the current default values). New images: `{ url: secure_url, alt, publicId }` uploaded with purpose=content."
+              }
+            },
+            {
+              "name": "Save section (shop banner)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/content/shop.banner",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "content",
+                    "shop.banner"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eyebrow\": \"Autumn • Puja 2025 live\",\n  \"title\": \"Shop the\",\n  \"titleHighlight\": \"Collection\",\n  \"description\": \"Curated Bengal weaves, festive sarees, and easy-breezy daily kurtis crafted for Gen Z icons. From historic Dhakai looms to coffee-shop addas.\",\n  \"primaryImage\": {\n    \"url\": \"/images/shop/phulia-tant-laal-paar.jpg\",\n    \"alt\": \"Woman in a white Phulia Tant saree with red border at a Puja pandal\"\n  },\n  \"secondaryImage\": {\n    \"url\": \"/images/shop/bishnupur-baluchari.jpg\",\n    \"alt\": \"Close-up of a maroon Baluchari silk saree with gold motifs\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset section to default",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/content/{{contentKey}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "content",
+                    "{{contentKey}}"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lookbook",
+          "description": "",
+          "item": [
+            {
+              "name": "List photos",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/lookbook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "lookbook"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Add photo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/lookbook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "lookbook"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cloudinaryPublicId\": \"{{contentPublicId}}\",\n  \"altText\": \"Customer in a red-bordered saree at a pandal\",\n  \"caption\": \"Pandal hopping in style\",\n  \"location\": \"Malda\",\n  \"handle\": \"@angika.bou\",\n  \"wearing\": \"Phulia Tant Laal-Paar\",\n  \"isPublished\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Upload first with Sign upload (content image)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body.data.id !== undefined) pm.collectionVariables.set(\"lookbookId\", body.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update photo",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/lookbook/{{lookbookId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "lookbook",
+                    "{{lookbookId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"caption\": \"Updated caption\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reorder photos",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/lookbook/order",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "lookbook",
+                    "order"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ids\": [\n    \"{{lookbookId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "All IDs in the new order."
+              }
+            },
+            {
+              "name": "Delete photo",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/lookbook/{{lookbookId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "lookbook",
+                    "{{lookbookId}}"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "FAQs",
+          "description": "",
+          "item": [
+            {
+              "name": "List FAQs",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/faqs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "faqs"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create FAQ",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/faqs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "faqs"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question\": \"Do you ship outside West Bengal?\",\n  \"answer\": \"Yes, we deliver across India with Delhivery.\",\n  \"isPublished\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body.data.id !== undefined) pm.collectionVariables.set(\"faqId\", body.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update FAQ",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/faqs/{{faqId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "faqs",
+                    "{{faqId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isPublished\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reorder FAQs",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/faqs/order",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "faqs",
+                    "order"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ids\": [\n    \"{{faqId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete FAQ",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/faqs/{{faqId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "faqs",
+                    "{{faqId}}"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wedding services",
+          "description": "",
+          "item": [
+            {
+              "name": "List services",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create service",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Personalised Topor\",\n  \"bengaliName\": \"টোপর\",\n  \"description\": \"Hand-crafted shola topor made to the groom's measurements.\",\n  \"note\": \"Made to order\",\n  \"isPublished\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body.data.id !== undefined) pm.collectionVariables.set(\"serviceId\", body.data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update service",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services/{{serviceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services",
+                    "{{serviceId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"note\": \"Book 3 weeks ahead\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "`cloudinaryPublicId`: a content-folder upload, or null to remove the image."
+              }
+            },
+            {
+              "name": "Reorder services",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services/order",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services",
+                    "order"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ids\": [\n    \"{{serviceId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete service",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/services/{{serviceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "services",
+                    "{{serviceId}}"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contact messages",
+          "description": "Sent from the website contact form.",
+          "item": [
+            {
+              "name": "List messages",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/messages?status=NEW&page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "messages"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "NEW",
+                      "description": "NEW | READ | ARCHIVED (archived hidden by default)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20",
+                      "description": "",
+                      "disabled": false
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = pm.response.json();",
+                      "if (pm.response.code < 300 && body.data[0]?.id !== undefined) pm.collectionVariables.set(\"messageId\", body.data[0]?.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get message",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/messages/{{messageId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "messages",
+                    "{{messageId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Mark as read",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/messages/{{messageId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "messages",
+                    "{{messageId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"READ\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete message",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/messages/{{messageId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "messages",
+                    "{{messageId}}"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Settings (business details)",
+          "description": "",
+          "item": [
+            {
+              "name": "Get settings",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "settings"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Update settings",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "settings"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"openingHours\": \"Monday – Sunday: 11:00 AM – 9:00 PM\",\n  \"deliveryNote\": \"Pan-India delivery by Delhivery.\",\n  \"instagramUrl\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Any subset. `\"\"` clears a field. whatsappNumber: country code + number, digits only. postalCode: 6 digits."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

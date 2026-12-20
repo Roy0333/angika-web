@@ -1,0 +1,12 @@
+{
+  "store": [
+    { "label": "Home", "href": "/" },
+    { "label": "Products", "href": "/products" },
+    { "label": "About", "href": "/about" },
+    { "label": "Contact", "href": "/contact" }
+  ],
+  "account": [
+    { "label": "My account", "href": "/account" },
+    { "label": "Wishlist", "href": "/wishlist" }
+  ]
+}
