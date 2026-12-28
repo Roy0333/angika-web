@@ -1,8 +1,10 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { notifyAdmins } from "@/lib/admin/push";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { CONTACT_SUBJECTS } from "@/lib/validations/contact";
 import type { ActionResult } from "@/types/customer";
@@ -46,6 +48,17 @@ export async function sendContactMessage(_prev: ActionResult | undefined, formDa
   if (!limit.allowed) return { ok: false, error: "You've sent several messages already. Please try again later." };
 
   const { name, email, phone, subject, message, whatsappOptIn } = parsed.data;
-  await prisma.contactMessage.create({ data: { name, email, phone, subject, message, whatsappOptIn } });
+  const saved = await prisma.contactMessage.create({
+    data: { name, email, phone, subject, message, whatsappOptIn },
+    select: { id: true },
+  });
+  // Push to the admin app after the response is sent, so the visitor never waits for it.
+  after(() =>
+    notifyAdmins({
+      title: `New message from ${name}`,
+      body: `${subject}: ${message.length > 120 ? `${message.slice(0, 117)}…` : message}`,
+      data: { type: "contact_message", messageId: saved.id },
+    }),
+  );
   return { ok: true, message: "Thank you! We usually reply within one working day." };
 }

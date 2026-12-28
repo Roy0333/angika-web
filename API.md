@@ -393,6 +393,18 @@ The unread count is on the dashboard (`stats.newMessages`).
 | GET | `/settings` | All fields listed under `getSiteSettings()` in section 3, plus `updatedAt` |
 | PATCH | `/settings` | Any subset. `whatsappNumber`: country code + number, digits only (spaces, `+` and dashes are removed). `postalCode`: 6 digits. Social links: full `https://` URLs. `""` clears a field |
 
+### 5.12 Push notifications (devices)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/devices` | `{ "token": "ExponentPushToken[...]", "platform"?: "android" \| "ios" }`. Registers this app install (`201`). Calling it again is fine |
+| DELETE | `/devices` | `{ "token": "..." }`. Stops notifications to this install; the app calls it before logout (`204`) |
+
+Notifications are sent through the Expo Push API to every active admin's devices:
+- **New contact message**, sent after the website form is saved. `data`: `{ type: "contact_message", messageId }`
+- **Stock alert**, sent when a stock change moves a product into low or out of stock. `data`: `{ type: "stock_alert", productId, stockStatus }`
+
+Stock only changes when an admin adjusts it, because orders happen on WhatsApp. Tokens Expo reports as `DeviceNotRegistered` are deleted. `EXPO_ACCESS_TOKEN` (server only, optional) is needed only if Expo's "enhanced push security" is turned on.
+
 ---
 
 ## 6. Where each page gets its data

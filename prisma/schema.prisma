@@ -171,6 +171,7 @@ model Admin {
   isActive       Boolean             @default(true)
   inventoryMoves InventoryMovement[]
   refreshTokens  AdminRefreshToken[]
+  pushTokens     AdminPushToken[]
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 }
@@ -190,6 +191,20 @@ model AdminRefreshToken {
 
   @@index([adminId])
   @@index([familyId])
+}
+
+/// Expo push tokens of the admin app installs that should get notifications (new contact message, low stock).
+/// Registered after login, removed on logout or when Expo reports the device is no longer registered.
+model AdminPushToken {
+  id         String   @id @default(cuid())
+  adminId    String
+  admin      Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  token      String   @unique
+  platform   String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([adminId])
 }
 
 /// Website customers. Passwordless: they sign up and log in with an email or phone one-time code (SOP §7.1).

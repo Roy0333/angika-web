@@ -1,15 +1,24 @@
 import Image from "next/image";
+import { formatAddress, mapQuery } from "@/lib/db/settings";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import type { SiteSettingsData } from "@/types/api";
 
 /**
  * Malda flagship studio card and guarantee note from Figma "ANGIKA - Contact Us" → Section 2 →
- * Right Column (node 615:3823). Static UI (SOP §15.1): all contact details are hard-coded from the design.
+ * Right Column (node 615:3823). Address, phone, WhatsApp, email and hours come from the admin's site settings
+ * (SOP §6.1); rows without a value are hidden.
  */
 
 /* Round blush badge that holds each info-row icon. */
 const iconBadge =
   "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-blush-200 ring-4 ring-white transition-colors duration-200 group-hover:bg-blush-300";
 
-export function StudioCard() {
+export function StudioCard({ settings }: { settings: SiteSettingsData }) {
+  const whatsappUrl = settings.whatsappNumber ? buildWhatsAppUrl(settings.whatsappNumber, "Hello Angika!") : null;
+  const directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery(settings))}`;
+  const phoneHref = settings.contactPhone?.replace(/[^\d+]/g, "");
+  const whatsappDisplay = settings.whatsappNumber?.replace(/^(\d{2})(\d{5})(\d{5})$/, "+$1 $2 $3");
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-5 rounded-xl bg-linear-120 from-white to-blush-100 p-6 shadow-[0_12px_32px_0_rgb(67_21_31/0.06)] ring-1 ring-blush-200/70 sm:p-8">
@@ -18,7 +27,9 @@ export function StudioCard() {
           <Image src="/icons/contact/storefront.svg" alt="" width={22} height={22} />
         </div>
 
-        <h2 className="font-display text-stat leading-9 font-semibold text-balance text-ink">Malda Flagship Studio</h2>
+        <h2 className="font-display text-stat leading-9 font-semibold text-balance text-ink">
+          {settings.city ? `${settings.city} Flagship Studio` : "Our Studio"}
+        </h2>
 
         <div className="group relative aspect-video overflow-hidden rounded-lg shadow-[0_8px_24px_-10px_rgb(39_2_11/0.45)]">
           <Image
@@ -43,86 +54,86 @@ export function StudioCard() {
             <p className="flex flex-col gap-0.5">
               <strong className="font-semibold text-ink">Physical Address</strong>
               <span className="leading-[21px] text-cocoa-700">
-                ANGIKA Flagship, Arabinda Park Lane 1, Malda, West Bengal 732101, India
+                {settings.businessName} Flagship, {formatAddress(settings)}
               </span>
             </p>
           </li>
-          <li className="group flex items-start gap-3.5">
-            <span className={iconBadge}>
-              <Image src="/icons/contact/phone.svg" alt="" width={18} height={18} />
-            </span>
-            <p className="flex flex-col gap-0.5">
-              <strong className="font-semibold text-ink">Phone Enquiries</strong>
-              <span className="text-cocoa-700">
-                <a
-                  href="tel:+916295351954"
-                  className="underline-offset-2 transition-colors hover:text-maroon hover:underline"
-                >
-                  +91 62953 51954
-                </a>
+          {settings.contactPhone && (
+            <li className="group flex items-start gap-3.5">
+              <span className={iconBadge}>
+                <Image src="/icons/contact/phone.svg" alt="" width={18} height={18} />
               </span>
-            </p>
-          </li>
-          <li className="group flex items-start gap-3.5">
-            <span className={iconBadge}>
-              <Image src="/icons/contact/chat.svg" alt="" width={18} height={18} />
-            </span>
-            <p className="flex flex-col gap-0.5">
-              <strong className="font-semibold text-ink">WhatsApp Concierge</strong>
-              <span className="text-cocoa-700">+91 62953 51954 (Instant styling adda 10 AM – 8 PM)</span>
-            </p>
-          </li>
-          <li className="group flex items-start gap-3.5">
-            <span className={iconBadge}>
-              <Image src="/icons/contact/mail.svg" alt="" width={18} height={18} />
-            </span>
-            <p className="flex flex-col gap-0.5">
-              <strong className="font-semibold text-ink">Email Dispatch</strong>
-              <span className="text-cocoa-700">
-                <a
-                  href="mailto:care@angika.in"
-                  className="underline-offset-2 transition-colors hover:text-maroon hover:underline"
-                >
-                  care@angika.in
-                </a>{" "}
-                /{" "}
-                <a
-                  href="mailto:adda@angika.in"
-                  className="underline-offset-2 transition-colors hover:text-maroon hover:underline"
-                >
-                  adda@angika.in
-                </a>
+              <p className="flex flex-col gap-0.5">
+                <strong className="font-semibold text-ink">Phone Enquiries</strong>
+                <span className="text-cocoa-700">
+                  <a
+                    href={`tel:${phoneHref}`}
+                    className="underline-offset-2 transition-colors hover:text-maroon hover:underline"
+                  >
+                    {settings.contactPhone}
+                  </a>
+                </span>
+              </p>
+            </li>
+          )}
+          {whatsappDisplay && (
+            <li className="group flex items-start gap-3.5">
+              <span className={iconBadge}>
+                <Image src="/icons/contact/chat.svg" alt="" width={18} height={18} />
               </span>
-            </p>
-          </li>
-          <li className="group flex items-start gap-3.5">
-            <span className={iconBadge}>
-              <Image src="/icons/contact/clock.svg" alt="" width={18} height={18} />
-            </span>
-            <p className="flex flex-col gap-0.5">
-              <strong className="font-semibold text-ink">Studio Hours</strong>
-              <span className="text-cocoa-700">Monday – Sunday: 11:00 AM – 9:00 PM</span>
-              <span className="mt-1 self-start rounded-full bg-blush-200 px-2.5 py-0.5 text-xs leading-[18px] font-medium text-crimson">
-                ✦ Special Durga Puja Extended Hours till 11:00 PM
+              <p className="flex flex-col gap-0.5">
+                <strong className="font-semibold text-ink">WhatsApp Concierge</strong>
+                <span className="text-cocoa-700">{whatsappDisplay}</span>
+              </p>
+            </li>
+          )}
+          {settings.contactEmail && (
+            <li className="group flex items-start gap-3.5">
+              <span className={iconBadge}>
+                <Image src="/icons/contact/mail.svg" alt="" width={18} height={18} />
               </span>
-            </p>
-          </li>
+              <p className="flex flex-col gap-0.5">
+                <strong className="font-semibold text-ink">Email Dispatch</strong>
+                <span className="text-cocoa-700">
+                  <a
+                    href={`mailto:${settings.contactEmail}`}
+                    className="underline-offset-2 transition-colors hover:text-maroon hover:underline"
+                  >
+                    {settings.contactEmail}
+                  </a>
+                </span>
+              </p>
+            </li>
+          )}
+          {settings.openingHours && (
+            <li className="group flex items-start gap-3.5">
+              <span className={iconBadge}>
+                <Image src="/icons/contact/clock.svg" alt="" width={18} height={18} />
+              </span>
+              <p className="flex flex-col gap-0.5">
+                <strong className="font-semibold text-ink">Studio Hours</strong>
+                <span className="text-cocoa-700">{settings.openingHours}</span>
+              </p>
+            </li>
+          )}
         </ul>
 
         {/* Quick actions */}
         <div className="grid gap-3 border-t border-dashed border-blush-300 pt-6 sm:grid-cols-2">
+          {whatsappUrl && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 rounded-md bg-sand-100 px-4 py-3 text-small leading-4 font-semibold text-ink shadow-xs transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-sand-200/70 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusty-rose"
+            >
+              <Image src="/icons/contact/chat-dark.svg" alt="" width={18} height={18} />
+              Chat on WhatsApp
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          )}
           <a
-            href="https://wa.me/916295351954"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 rounded-md bg-sand-100 px-4 py-3 text-small leading-4 font-semibold text-ink shadow-xs transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-sand-200/70 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusty-rose"
-          >
-            <Image src="/icons/contact/chat-dark.svg" alt="" width={18} height={18} />
-            Chat on WhatsApp
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
-          <a
-            href="https://www.google.com/maps/search/?api=1&query=Arabinda+Park+Lane+1%2C+Malda%2C+West+Bengal+732101%2C+India"
+            href={directionsUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-center gap-2 rounded-md bg-blush-300 px-4 py-3 text-small leading-4 font-semibold text-ink shadow-xs transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-blush-400 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusty-rose"

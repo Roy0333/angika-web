@@ -1,44 +1,43 @@
-import Image from "next/image";
+"use client";
+
 import Link from "next/link";
+import { formatPrice } from "@/lib/utils";
+import { toWhatsAppProduct } from "@/lib/whatsapp";
+import { CART_MAX_QUANTITY } from "@/hooks/useCart";
 import { WhatsAppEnquiry } from "@/components/shared/WhatsAppEnquiry";
+import { ProductPhoto } from "@/components/shared/ProductPhoto";
+import type { ProductCardData } from "@/types/product";
 
 type CartLineProps = {
-  href: string;
-  image: string;
-  imageAlt: string;
-  /** Small caps line above the title ("Dhakai Jamdani"). */
-  label: string;
-  title: string;
-  /** Fabric or loom line under the title. */
-  provenance: string;
-  /** Formatted unit price ("₹4,499"). */
-  price: string;
+  /** Current product data from the database; null when it's no longer published. */
+  product: ProductCardData | null;
+  /** Used for the link when the product is gone. */
+  slug: string;
   quantity: number;
-  /** Formatted line total ("₹8,998"). */
-  lineTotal: string;
   /** Out of stock or no longer published: greyed out and left out of the WhatsApp message (SOP §8.6). */
-  unavailable?: boolean;
+  unavailable: boolean;
+  whatsappNumber: string;
+  onQuantityChange: (quantity: number) => void;
+  onRemove: () => void;
 };
 
 const stepper =
   "flex size-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-white disabled:pointer-events-none disabled:opacity-40";
 
-/**
- * One cart row: photo, details, quantity stepper, line total, and remove / WhatsApp actions.
- * Static UI (SOP §15.1): the stepper and Remove are not wired up; hooks/use-cart.ts drives them in Phase 9.
- */
+/** One cart row: photo, details, quantity stepper, line total, and remove / WhatsApp actions. */
 export function CartLine({
-  href,
-  image,
-  imageAlt,
-  label,
-  title,
-  provenance,
-  price,
+  product,
+  slug,
   quantity,
-  lineTotal,
-  unavailable = false,
+  unavailable,
+  whatsappNumber,
+  onQuantityChange,
+  onRemove,
 }: CartLineProps) {
+  const href = `/products/${slug}`;
+  const title = product?.name ?? "This piece";
+  const label = product?.styleLabel ?? product?.category?.name;
+
   return (
     <li
       className={`flex gap-4 rounded-xl bg-white p-4 shadow-[0_1px_2px_0_rgb(67_21_31/0.06)] ring-1 sm:gap-5 sm:p-5 ${
@@ -50,35 +49,44 @@ export function CartLine({
         className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-lg bg-blush-200 sm:w-28"
         aria-label={title}
       >
-        <Image
-          src={image}
-          alt={imageAlt}
-          fill
+        <ProductPhoto
+          image={product?.mainImage ?? null}
+          name={title}
           sizes="112px"
-          className={`object-cover ${unavailable ? "opacity-50 grayscale" : ""}`}
+          className={unavailable ? "opacity-50 grayscale" : ""}
         />
       </Link>
 
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
           <div className="min-w-0">
-            <p className="text-label font-bold text-khaki-700 uppercase">{label}</p>
+            {label && <p className="text-label font-bold text-khaki-700 uppercase">{label}</p>}
             <h3 className={`type-title ${unavailable ? "text-cocoa-500" : "text-ink"}`}>
-              <Link href={href} className="hover:underline">
-                {title}
-              </Link>
+              {product ? (
+                <Link href={href} className="hover:underline">
+                  {title}
+                </Link>
+              ) : (
+                title
+              )}
             </h3>
-            <p className="type-small text-cocoa-500">{provenance}</p>
+            {product?.origin && <p className="type-small text-cocoa-500">{product.origin}</p>}
           </div>
-          <p className={`type-price ${unavailable ? "text-cocoa-500 line-through" : "text-ink"}`}>{lineTotal}</p>
+          {product && (
+            <p className={`type-price ${unavailable ? "text-cocoa-500 line-through" : "text-ink"}`}>
+              {formatPrice(product.price * quantity)}
+            </p>
+          )}
         </div>
 
         {unavailable ? (
           <p className="self-start rounded-md bg-blush-200 px-3 py-1.5 type-small font-semibold text-crimson">
-            Out of stock: this item won&apos;t be included in your WhatsApp order.
+            {product
+              ? "Out of stock: this item won't be included in your WhatsApp order."
+              : "No longer available: this item won't be included in your WhatsApp order."}
           </p>
         ) : (
-          <p className="type-small text-cocoa-500">{price} each</p>
+          product && <p className="type-small text-cocoa-500">{formatPrice(product.price)} each</p>
         )}
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
@@ -91,6 +99,7 @@ export function CartLine({
               type="button"
               aria-label="Decrease quantity"
               disabled={unavailable || quantity <= 1}
+              onClick={() => onQuantityChange(quantity - 1)}
               className={stepper}
             >
               −
@@ -98,15 +107,24 @@ export function CartLine({
             <span aria-live="polite" className="min-w-6 text-center type-price text-ink">
               {quantity}
             </span>
-            <button type="button" aria-label="Increase quantity" disabled={unavailable} className={stepper}>
+            <button
+              type="button"
+              aria-label="Increase quantity"
+              disabled={unavailable || quantity >= CART_MAX_QUANTITY}
+              onClick={() => onQuantityChange(quantity + 1)}
+              className={stepper}
+            >
               +
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            {!unavailable && <WhatsAppEnquiry name={title} imagePath={image} href={href} />}
+            {!unavailable && product && (
+              <WhatsAppEnquiry number={whatsappNumber} name={title} product={toWhatsAppProduct(product)} />
+            )}
             <button
               type="button"
+              onClick={onRemove}
               aria-label={`Remove ${title} from cart`}
               title="Remove from cart"
               className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-crimson text-white shadow-[0_6px_14px_-6px_rgb(147_0_10/0.8)] transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-oxblood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusty-rose"

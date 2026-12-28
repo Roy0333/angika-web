@@ -1,20 +1,70 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/shared/PageHeader";
-import { ComingSoon } from "@/components/shared/ComingSoon";
+import { notFound } from "next/navigation";
+import { getCategoryBySlug } from "@/lib/db/categories";
+import { ContentBanner } from "@/components/store/layout/ContentBanner";
+import { ShopRibbon } from "@/components/store/shop/ShopRibbon";
+import { ShopGuarantees } from "@/components/store/shop/ShopGuarantees";
+import { ShopResults, ShopResultsSkeleton } from "@/components/store/shop/ShopResults";
 
-export const metadata: Metadata = { title: "Category" };
+export async function generateMetadata({ params }: PageProps<"/categories/[slug]">): Promise<Metadata> {
+  const category = await getCategoryBySlug((await params).slug);
+  if (!category) return { title: "Category not found" };
+  return {
+    title: category.name,
+    description: category.description ?? `Shop ${category.name.toLowerCase()} from Bengal's weaver clusters.`,
+  };
+}
 
-// Phase 7: load the category with getCategoryBySlug() and list its published products.
-export default function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
+/**
+ * Category page ("/categories/[slug]"): the Shop layout with the category fixed by the URL. Banner images come
+ * from content "shop.banner", the heading and intro from the category. Unknown slugs show the 404 page.
+ */
+export default function CategoryPage({ params, searchParams }: PageProps<"/categories/[slug]">) {
   return (
-    <div className="container-page space-y-8 py-10">
-      <Suspense fallback={<PageHeader title="Category" />}>
-        {params.then(({ slug }) => (
-          <PageHeader title="Category" description={`Slug: ${slug}`} />
-        ))}
-      </Suspense>
-      <ComingSoon phase="Phase 7" />
-    </div>
+    <Suspense fallback={<CategoryFallback />}>
+      <CategoryContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function CategoryContent({ params, searchParams }: PageProps<"/categories/[slug]">) {
+  const { slug } = await params;
+  const category = await getCategoryBySlug(slug);
+  if (!category) notFound();
+
+  return (
+    <>
+      <ContentBanner
+        contentKey="shop.banner"
+        headingId="category-heading"
+        crumb={category.name}
+        title={category.name}
+        description={category.description ?? undefined}
+      />
+      <ShopRibbon />
+
+      <div className="container-page flex flex-col gap-8 pt-10 pb-16">
+        <Suspense fallback={<ShopResultsSkeleton />}>
+          <ShopResults
+            basePath={`/categories/${category.slug}`}
+            searchParams={searchParams}
+            fixedCategory={category.slug}
+          />
+        </Suspense>
+        <ShopGuarantees />
+      </div>
+    </>
+  );
+}
+
+function CategoryFallback() {
+  return (
+    <>
+      <div className="h-80 animate-pulse bg-maroon" />
+      <div className="container-page pt-10 pb-16">
+        <ShopResultsSkeleton />
+      </div>
+    </>
   );
 }

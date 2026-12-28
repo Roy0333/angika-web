@@ -24,7 +24,7 @@ type PageBannerProps = {
 
 /**
  * Shared top banner for inner store pages (Shop, Contact): maroon background with soft glows, breadcrumb,
- * heading, intro and an overlapping two-photo collage. Content comes from each page.
+ * heading, intro and an overlapping two-photo collage. Content comes from each page (usually an editable banner, see ContentBanner).
  */
 export function PageBanner({
   headingId,
@@ -71,13 +71,15 @@ export function PageBanner({
             </ol>
           </nav>
 
-          <p className="flex items-center gap-2 type-eyebrow text-sand-100">
-            <span aria-hidden className="relative flex size-2">
-              <span className="absolute inline-flex size-full rounded-full bg-coral opacity-70 motion-safe:animate-ping" />
-              <span className="relative inline-flex size-2 rounded-full bg-coral" />
-            </span>
-            {eyebrow}
-          </p>
+          {eyebrow && (
+            <p className="flex items-center gap-2 type-eyebrow text-sand-100">
+              <span aria-hidden className="relative flex size-2">
+                <span className="absolute inline-flex size-full rounded-full bg-coral opacity-70 motion-safe:animate-ping" />
+                <span className="relative inline-flex size-2 rounded-full bg-coral" />
+              </span>
+              {eyebrow}
+            </p>
+          )}
 
           <h1
             id={headingId}

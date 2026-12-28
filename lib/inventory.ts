@@ -20,3 +20,11 @@ export function getStockStatus(stockQuantity: number, lowStockThreshold: number)
   if (stockQuantity <= lowStockThreshold) return "LOW_STOCK";
   return "IN_STOCK";
 }
+
+/**
+ * True when a product can be ordered now: marked available and not out of stock (SOP §6.2, §8.6). Products that
+ * fail this are shown as unavailable, can't go in the cart and are left out of the WhatsApp cart message.
+ */
+export function isOrderable(product: { availability: string; stockStatus: StockStatus }) {
+  return product.availability === "AVAILABLE" && product.stockStatus !== "OUT_OF_STOCK";
+}

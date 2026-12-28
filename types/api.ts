@@ -230,3 +230,13 @@ export type AdminContactMessage = {
   status: MessageStatus;
   createdAt: string;
 };
+
+// ----- Push notifications -----
+
+/**
+ * `data` payload of admin app notifications, used to open the right screen when one is tapped.
+ * Registered with POST /api/v1/admin/devices, removed with DELETE /api/v1/admin/devices.
+ */
+export type AdminNotificationData =
+  | { type: "contact_message"; messageId: string }
+  | { type: "stock_alert"; productId: number; stockStatus: "LOW_STOCK" | "OUT_OF_STOCK" };

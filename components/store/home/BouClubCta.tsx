@@ -3,7 +3,7 @@ import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 
 /**
  * Home "Bou Club" call-to-action from Figma "ANGIKA - Home" → Section 8: CTA Section (node 615:3546).
- * Static UI (SOP §15.1): the email form is not wired to a backend yet, so its button does not submit.
+ * Joining the Bou Club means creating an account: the form opens /register with the email filled in.
  */
 export function BouClubCta() {
   return (
@@ -26,7 +26,7 @@ export function BouClubCta() {
             addas, and an instant 10% off coupon code for your first parcel.
           </p>
 
-          <form className="flex w-full max-w-md flex-col gap-3 pt-4 sm:flex-row">
+          <form action="/register" method="get" className="flex w-full max-w-md flex-col gap-3 pt-4 sm:flex-row">
             <label htmlFor="bou-club-email" className="sr-only">
               Email address
             </label>
@@ -35,10 +35,11 @@ export function BouClubCta() {
               type="email"
               name="email"
               autoComplete="email"
+              required
               placeholder="Enter your email address..."
               className="min-w-0 flex-1 rounded-xs bg-white px-4 py-4 type-body leading-normal text-ink shadow-xs placeholder:text-cocoa-500 focus-visible:outline-2 focus-visible:outline-dusty-rose"
             />
-            <button type="button" className="btn bg-ink px-6 py-3.5 text-white shadow-sm hover:bg-maroon">
+            <button type="submit" className="btn bg-ink px-6 py-3.5 text-white shadow-sm hover:bg-maroon">
               Join the Bou Club
             </button>
           </form>

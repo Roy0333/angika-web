@@ -1,5 +1,8 @@
 import "server-only";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getStockStatus } from "@/lib/inventory";
+import { notifyAdmins } from "@/lib/admin/push";
 import { ApiError, notFound } from "@/lib/api/http";
 import { adminProductListInclude, movementInclude, toAdminMovement, toAdminProductListItem } from "@/lib/admin/mappers";
 import { stockWhere } from "@/lib/admin/products";
@@ -53,6 +56,24 @@ export async function changeStock(input: StockChangeInput, adminId: string) {
   });
 
   revalidateProducts(result.product.slug);
+
+  // Notify the admin app when stock drops into "low" or "out of stock" (not on every change).
+  const { product } = result;
+  const before = getStockStatus(result.movement.previousQuantity, product.lowStockThreshold);
+  const now = getStockStatus(product.stockQuantity, product.lowStockThreshold);
+  if (now !== "IN_STOCK" && now !== before && product.visibility !== "ARCHIVED") {
+    after(() =>
+      notifyAdmins({
+        title: now === "OUT_OF_STOCK" ? `Out of stock: ${product.name}` : `Low stock: ${product.name}`,
+        body:
+          now === "OUT_OF_STOCK"
+            ? `${product.sku} has no stock left.`
+            : `Only ${product.stockQuantity} left of ${product.sku} (alert at ${product.lowStockThreshold}).`,
+        data: { type: "stock_alert", productId: product.id, stockStatus: now },
+      }),
+    );
+  }
+
   return { product: toAdminProductListItem(result.product), movement: toAdminMovement(result.movement) };
 }
 

@@ -78,3 +78,32 @@ export async function toggleWishlist(productId: number): Promise<ActionResult<{ 
     return failure(error) as ActionResult<{ wishlisted: boolean }>;
   }
 }
+
+const mergeSchema = z.array(productIdSchema).max(50);
+
+/**
+ * Adds products saved on this device to the signed-in customer's wishlist (SOP §8.2). verifyOtp already merges
+ * the guest list at login; this catches items saved in another tab, or before a login that happened elsewhere.
+ * Unknown or unpublished IDs are skipped.
+ */
+export async function mergeWishlist(productIds: number[]): Promise<ActionResult<{ added: number }>> {
+  try {
+    const customer = await assertCustomer();
+    const ids = mergeSchema.safeParse(productIds);
+    if (!ids.success) return { ok: false, error: "Invalid products" };
+    if (!ids.data.length) return { ok: true, data: { added: 0 } };
+
+    const products = await prisma.product.findMany({
+      where: { id: { in: ids.data }, visibility: "PUBLISHED" },
+      select: { id: true },
+    });
+    const { count } = await prisma.wishlistItem.createMany({
+      data: products.map((p) => ({ customerId: customer.id, productId: p.id })),
+      skipDuplicates: true,
+    });
+    if (count > 0) refresh();
+    return { ok: true, data: { added: count } };
+  } catch (error) {
+    return failure(error) as ActionResult<{ added: number }>;
+  }
+}

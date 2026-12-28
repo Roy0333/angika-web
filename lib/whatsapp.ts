@@ -51,7 +51,7 @@ export function getOrderUrl(number: string, product: WhatsAppProduct, options?: 
  */
 export function buildEnquiryUrl(number: string, item: { name: string; imagePath?: string; href?: string }) {
   const lines = [`Hello, I am interested in this item.`, "", `Item: ${item.name}`];
-  if (item.imagePath) lines.push("", "Image:", absoluteUrl(item.imagePath));
+  if (item.imagePath) lines.push("", "Image:", toAbsolute(item.imagePath));
   if (item.href) lines.push("", "Link:", absoluteUrl(item.href));
   return buildWhatsAppUrl(number, lines.join("\n"));
 }
@@ -104,4 +104,19 @@ export function buildCartWhatsAppUrl(number: string, items: CartMessageItem[]) {
     if (!url || url.length <= MAX_URL_LENGTH) return url;
   }
   return url;
+}
+
+/** The fields of a product card that go into a WhatsApp order message, with the image as a full URL. */
+export function toWhatsAppProduct(product: {
+  name: string;
+  sku: string;
+  slug: string;
+  mainImage: { imageUrl: string } | null;
+}): WhatsAppProduct {
+  return {
+    name: product.name,
+    sku: product.sku,
+    slug: product.slug,
+    imageUrl: product.mainImage ? toAbsolute(product.mainImage.imageUrl) : null,
+  };
 }

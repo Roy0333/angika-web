@@ -2,8 +2,8 @@ import Image from "next/image";
 
 /**
  * FAQ accordion and "Still have a question?" banner from Figma "ANGIKA - Contact Us" → Section 4 (node 615:3953).
- * Static UI (SOP §15.1): native <details> elements, so items open and close without JavaScript. The first item
- * is open by default as in the design. Only the first answer comes from the design; the other four are draft copy.
+ * Questions are the admin's published FAQs (SOP §8.7), shown as native <details> elements (no JavaScript needed);
+ * the first is open by default as in the design.
  */
 
 const item =
@@ -17,7 +17,12 @@ const chevron =
 
 const answer = "px-6 pb-6 type-body leading-[24.4px] text-cocoa-700";
 
-export function ContactFaq() {
+type ContactFaqProps = {
+  faqs: { id: string; question: string; answer: string }[];
+  email: string | null;
+};
+
+export function ContactFaq({ faqs, email }: ContactFaqProps) {
   return (
     <section aria-labelledby="faq-heading" className="relative overflow-hidden py-16 lg:py-24">
       <div
@@ -36,74 +41,21 @@ export function ContactFaq() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-4">
-            <details open className={item}>
-              <summary className={question}>
-                How long does shipping take across India?
-                <span aria-hidden className={chevron}>
-                  <Image src="/icons/contact/faq-chevron.svg" alt="" width={22} height={22} />
-                </span>
-              </summary>
-              <p className={answer}>
-                Express delivery arrives in 2–4 business days across metro cities (Delhi, Mumbai, Bengaluru, Chennai,
-                Hyderabad). Standard pan-India delivery takes 4–6 business days.{" "}
-                <strong className="font-medium text-ink">Same-day rush delivery is available across Malda</strong> for
-                orders placed before 1:00 PM!
-              </p>
-            </details>
-
-            <details className={item}>
-              <summary className={question}>
-                Do you offer Fall, Pico, and Custom Blouse Stitching?
-                <span aria-hidden className={chevron}>
-                  <Image src="/icons/contact/faq-chevron.svg" alt="" width={22} height={22} />
-                </span>
-              </summary>
-              <p className={answer}>
-                Yes. Every saree can be finished with fall and pico before it ships, and our in-house tailors stitch
-                blouses to your measurements. Share your size details on WhatsApp or at the studio.
-              </p>
-            </details>
-
-            <details className={item}>
-              <summary className={question}>
-                What is your return &amp; exchange policy?
-                <span aria-hidden className={chevron}>
-                  <Image src="/icons/contact/faq-chevron.svg" alt="" width={22} height={22} />
-                </span>
-              </summary>
-              <p className={answer}>
-                Unworn pieces with their tags can be returned or exchanged within 7 days of delivery. Custom-stitched
-                blouses and altered pieces cannot be returned.
-              </p>
-            </details>
-
-            <details className={item}>
-              <summary className={question}>
-                Are these authentic Bengal handlooms?
-                <span aria-hidden className={chevron}>
-                  <Image src="/icons/contact/faq-chevron.svg" alt="" width={22} height={22} />
-                </span>
-              </summary>
-              <p className={answer}>
-                Yes. We source directly from weaving clusters in Nadia, Bishnupur, Phulia and Shantipur, and every
-                handloom saree comes with its loom certificate.
-              </p>
-            </details>
-
-            <details className={item}>
-              <summary className={question}>
-                Can I book a personalized styling session at the studio?
-                <span aria-hidden className={chevron}>
-                  <Image src="/icons/contact/faq-chevron.svg" alt="" width={22} height={22} />
-                </span>
-              </summary>
-              <p className={answer}>
-                Of course. Message our WhatsApp concierge to book a slot, and our stylists will help you drape and
-                choose pieces over a cup of cha.
-              </p>
-            </details>
-          </div>
+          {faqs.length > 0 && (
+            <div className="flex flex-col gap-4">
+              {faqs.map((faq, i) => (
+                <details key={faq.id} open={i === 0} className={item}>
+                  <summary className={question}>
+                    {faq.question}
+                    <span aria-hidden className={chevron}>
+                      <Image src="/icons/contact/faq-chevron.svg" alt="" width={22} height={22} />
+                    </span>
+                  </summary>
+                  <p className={`${answer} whitespace-pre-line`}>{faq.answer}</p>
+                </details>
+              ))}
+            </div>
+          )}
 
           {/* Need more help */}
           <div className="relative flex flex-col gap-5 overflow-hidden rounded-xl bg-linear-to-r from-blush-200 to-blush-100 p-6 ring-1 ring-blush-300/60 sm:flex-row sm:items-center sm:justify-between sm:p-7">
@@ -124,12 +76,14 @@ export function ContactFaq() {
                 </p>
               </div>
             </div>
-            <a
-              href="mailto:care@angika.in"
-              className="relative btn-solid self-start rounded-md px-6 py-3 shadow-[0_8px_20px_-6px_rgb(39_2_11/0.45)] transition-[background-color,transform] duration-200 hover:-translate-y-0.5 sm:self-auto"
-            >
-              Email concierge
-            </a>
+            {email && (
+              <a
+                href={`mailto:${email}`}
+                className="relative btn-solid self-start rounded-md px-6 py-3 shadow-[0_8px_20px_-6px_rgb(39_2_11/0.45)] transition-[background-color,transform] duration-200 hover:-translate-y-0.5 sm:self-auto"
+              >
+                Email concierge
+              </a>
+            )}
           </div>
         </div>
       </div>

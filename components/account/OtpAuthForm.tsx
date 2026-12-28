@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type ClipboardEvent, type KeyboardEvent } from "react";
+import { requestOtp, verifyOtp } from "@/lib/actions/auth";
+import { readGuestWishlistIds } from "@/hooks/useWishlist";
 
 type OtpAuthFormProps = {
   /** "login" and "register" share one flow (SOP §7.1); only the wording and the cross-link differ. */
   mode: "login" | "register";
+  /** Where to go after logging in (a same-site path; checked again on the server). */
+  callbackUrl?: string;
+  /** Prefilled email, e.g. from the Bou Club form on the home page. */
+  initialEmail?: string;
 };
 
 type Method = "email" | "phone";
@@ -15,13 +21,16 @@ const RESEND_SECONDS = 30;
 
 /**
  * Passwordless sign-up / login form (SOP §7.1): choose email or phone, enter it, then enter the 6-digit code.
- * Static UI (SOP §15.1): "Send code" only moves to the code step and starts the resend timer; nothing is sent
- * and "Verify" does nothing yet. Phase 4/8 wires it to the one-time-code Server Actions and Auth.js.
+ * "Send code" calls requestOtp (rate-limited; never says whether an account exists); "Verify" calls verifyOtp,
+ * which signs in (creating the account on first login), merges the wishlist saved on this device and redirects.
  */
-export function OtpAuthForm({ mode }: OtpAuthFormProps) {
-  const [method, setMethod] = useState<Method>("phone");
+export function OtpAuthForm({ mode, callbackUrl, initialEmail }: OtpAuthFormProps) {
+  const [method, setMethod] = useState<Method>(initialEmail ? "email" : "phone");
   const [step, setStep] = useState<"contact" | "code">("contact");
-  const [contact, setContact] = useState("");
+  const [contact, setContact] = useState(initialEmail ?? "");
+  const [identifier, setIdentifier] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
   const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(""));
   const [secondsLeft, setSecondsLeft] = useState(0);
   const codeRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -34,10 +43,37 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
   }, [secondsLeft]);
 
   const sendCode = () => {
-    setStep("code");
-    setCode(Array(CODE_LENGTH).fill(""));
-    setSecondsLeft(RESEND_SECONDS);
-    window.setTimeout(() => codeRefs.current[0]?.focus(), 50);
+    setError(null);
+    startTransition(async () => {
+      const result = await requestOtp({ method, contact: contact.trim() });
+      if (!result.ok || !result.data) {
+        setError(result.ok ? "Something went wrong. Please try again." : result.error);
+        return;
+      }
+      setIdentifier(result.data.identifier);
+      setStep("code");
+      setCode(Array(CODE_LENGTH).fill(""));
+      setSecondsLeft(result.data.resendInSeconds || RESEND_SECONDS);
+      window.setTimeout(() => codeRefs.current[0]?.focus(), 50);
+    });
+  };
+
+  const verify = () => {
+    setError(null);
+    startTransition(async () => {
+      // On success the action redirects, so this only returns on failure.
+      const result = await verifyOtp({
+        identifier,
+        code: code.join(""),
+        callbackUrl,
+        guestWishlist: readGuestWishlistIds(),
+      });
+      if (result && !result.ok) {
+        setError(result.error);
+        setCode(Array(CODE_LENGTH).fill(""));
+        codeRefs.current[0]?.focus();
+      }
+    });
   };
 
   const setDigit = (index: number, value: string) => {
@@ -70,8 +106,16 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
   const field =
     "w-full rounded-xl bg-blush-50 px-4 py-3.5 type-body text-ink ring-1 ring-blush-200 transition-[box-shadow,background-color] placeholder:text-cocoa-500/70 focus:bg-white focus:ring-2 focus:ring-dusty-rose focus:outline-none";
 
+  const crossLink = (path: string) =>
+    callbackUrl && callbackUrl !== "/" ? `${path}?callbackUrl=${encodeURIComponent(callbackUrl)}` : path;
+
   return (
     <div className="flex flex-col gap-6">
+      {error && (
+        <p role="alert" className="rounded-xl bg-blush-100 px-4 py-3 type-small font-semibold text-crimson">
+          {error}
+        </p>
+      )}
       {step === "contact" ? (
         <form
           className="flex flex-col gap-5"
@@ -88,6 +132,7 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
               onClick={() => {
                 setMethod("phone");
                 setContact("");
+                setError(null);
               }}
               className={tab(method === "phone")}
             >
@@ -111,6 +156,7 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
               onClick={() => {
                 setMethod("email");
                 setContact("");
+                setError(null);
               }}
               className={tab(method === "email")}
             >
@@ -167,9 +213,10 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
 
           <button
             type="submit"
-            className="btn-solid flex w-full items-center justify-center gap-2 rounded-xl px-6 py-4 text-base"
+            disabled={pending}
+            className="btn-solid flex w-full items-center justify-center gap-2 rounded-xl px-6 py-4 text-base disabled:pointer-events-none disabled:opacity-60"
           >
-            Send code
+            {pending ? "Sending…" : "Send code"}
             <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
               <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -180,14 +227,23 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
           </p>
         </form>
       ) : (
-        <form className="flex flex-col gap-5" onSubmit={(event) => event.preventDefault()}>
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            verify();
+          }}
+        >
           <div className="flex flex-col gap-1">
             <p className="type-small text-cocoa-700">
               Enter the 6-digit code sent to <strong className="font-semibold text-ink">{shownContact}</strong>
             </p>
             <button
               type="button"
-              onClick={() => setStep("contact")}
+              onClick={() => {
+                setStep("contact");
+                setError(null);
+              }}
               className="self-start text-small leading-4 font-semibold text-maroon underline-offset-2 hover:underline"
             >
               Change {method === "phone" ? "number" : "email"}
@@ -222,10 +278,10 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
 
           <button
             type="submit"
-            disabled={code.some((d) => !d)}
+            disabled={pending || code.some((d) => !d)}
             className="btn-solid w-full rounded-xl px-6 py-4 text-base disabled:pointer-events-none disabled:opacity-50"
           >
-            {isRegister ? "Verify & create account" : "Verify & log in"}
+            {pending ? "Checking…" : isRegister ? "Verify & create account" : "Verify & log in"}
           </button>
 
           <p className="text-center type-small text-cocoa-500" aria-live="polite">
@@ -237,6 +293,7 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
                 <button
                   type="button"
                   onClick={sendCode}
+                  disabled={pending}
                   className="font-semibold text-maroon underline-offset-2 hover:underline"
                 >
                   Resend code
@@ -263,7 +320,7 @@ export function OtpAuthForm({ mode }: OtpAuthFormProps) {
       <p className="text-center type-small text-cocoa-700">
         {isRegister ? "Already have an account?" : "New to Angika?"}{" "}
         <Link
-          href={isRegister ? "/login" : "/register"}
+          href={crossLink(isRegister ? "/login" : "/register")}
           className="font-semibold text-maroon underline-offset-2 hover:underline"
         >
           {isRegister ? "Log in" : "Create an account"}

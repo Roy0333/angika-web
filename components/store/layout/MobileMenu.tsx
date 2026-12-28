@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { isActivePath, navLinks } from "@/components/store/layout/HeaderNav";
+import { CountPill } from "@/components/store/layout/HeaderBadges";
+import { logout } from "@/lib/actions/auth";
+import { useCustomerState } from "@/hooks/useCustomer";
 
 /**
  * Mobile and tablet menu (below lg): a menu button that opens a panel under the header with the main links
@@ -12,6 +15,8 @@ import { isActivePath, navLinks } from "@/components/store/layout/HeaderNav";
  */
 export function MobileMenu() {
   const pathname = usePathname();
+  const customerState = useCustomerState();
+  const signedIn = customerState.status === "customer";
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -110,21 +115,30 @@ export function MobileMenu() {
             </nav>
 
             <div className="mt-4 grid gap-1 border-t border-dashed border-blush-300 pt-4">
-              <Link href="/account" onClick={close} className={shortcut}>
-                My profile
-              </Link>
+              {signedIn ? (
+                <Link href="/account" onClick={close} className={shortcut}>
+                  My profile
+                </Link>
+              ) : (
+                <Link href="/login" onClick={close} className={shortcut}>
+                  Log in / Sign up
+                </Link>
+              )}
               <Link href="/wishlist" onClick={close} className={shortcut}>
                 Wishlist
-                <span className="rounded-full bg-oxblood px-2 py-0.5 text-[10px] font-bold text-white">3</span>
+                <CountPill kind="wishlist" />
               </Link>
               <Link href="/cart" onClick={close} className={shortcut}>
                 Cart
-                <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-white">3</span>
+                <CountPill kind="cart" />
               </Link>
-              {/* Signs out with Auth.js once customer accounts are dynamic (SOP Phase 8). */}
-              <button type="button" onClick={close} className={`${shortcut} text-crimson`}>
-                Logout
-              </button>
+              {signedIn && (
+                <form action={logout} className="grid">
+                  <button type="submit" className={`${shortcut} text-crimson`}>
+                    Logout
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         </>

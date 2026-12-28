@@ -44,6 +44,14 @@ export function ProductGallery({ images, zoom = 2.2 }: ProductGalleryProps) {
   const arrow =
     "absolute top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg bg-blush-50/90 text-ink shadow-md ring-1 ring-blush-200 backdrop-blur-sm transition-[background-color,opacity] hover:bg-white focus-visible:outline-2 focus-visible:outline-dusty-rose";
 
+  if (!current) {
+    return (
+      <div className="flex aspect-[4/5] items-center justify-center rounded-2xl bg-linear-135 from-blush-200 to-blush-300 ring-1 ring-blush-200/70">
+        <span className="type-small font-semibold text-maroon/60">Photos coming soon</span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4" aria-roledescription="carousel" aria-label="Product photos">
       {/* Large photo with hover magnifier */}

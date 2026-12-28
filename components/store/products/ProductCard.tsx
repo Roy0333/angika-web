@@ -1,73 +1,61 @@
 import Image from "next/image";
 import Link from "next/link";
+import { formatPrice } from "@/lib/utils";
+import { isOrderable } from "@/lib/inventory";
+import { toWhatsAppProduct } from "@/lib/whatsapp";
 import { WhatsAppEnquiry } from "@/components/shared/WhatsAppEnquiry";
+import { ProductPhoto } from "@/components/shared/ProductPhoto";
+import { AddToCartButton } from "@/components/store/products/AddToCartButton";
+import { WishlistButton } from "@/components/store/products/WishlistButton";
+import type { ProductCardData } from "@/types/product";
 
 /**
  * Product card from Figma "ANGIKA - Home" → Section 3 → Product 1 (node 1:898).
- * Also used for the 9-product grid on the Shop page (Figma "ANGIKA - Shop Collections", node 615:2433).
- *
- * Static UI (SOP §15.1): every prop is optional and defaults to the Bestsellers card's hard-coded content,
- * so `<ProductCard />` renders that card. It becomes data-driven (product, wishlist state, WhatsApp order
- * link) when the frontend is made dynamic.
+ * Also used for the Shop, category, Exclusive and wishlist grids.
+ * The badge, origin, style label, rating and MRP show only when the product has them. Products that can't be
+ * ordered now show "Sold out" and their WhatsApp button asks when they'll be back (SOP §6.2, §12.1).
  * The Kurtis and Sarees home sections use their own cards: KurtiCard and SareeCard.
  */
 
 type ProductCardProps = {
-  href?: string;
-  image?: string;
-  imageAlt?: string;
-  /** Sticker at the top left of the image ("Bor-approved"); "" hides it. */
-  tag?: string;
-  /** Fabric or loom tag at the bottom left of the image ("Phulia handloom"). */
-  provenance?: string;
-  /** Small caps line above the title ("Dhakai Weave"). */
-  label?: string;
-  rating?: { value: string; count: number };
-  title?: string;
-  price?: string;
-  /** Struck-through old price; "" hides it. */
-  compareAtPrice?: string;
-  /** Discount line under the price ("25% off"). */
-  discount?: string;
+  product: ProductCardData;
+  /** Business WhatsApp number, from getWhatsAppNumber() on the server. */
+  whatsappNumber: string;
+  priority?: boolean;
 };
 
-export function ProductCard({
-  href = "/products/alpana-dhakai-jamdani",
-  image = "/images/products/alpana-dhakai-jamdani.jpg",
-  imageAlt = "Alpana Dhakai Jamdani saree",
-  tag = "Bor-approved",
-  provenance,
-  label = "Dhakai Weave",
-  rating = { value: "4.9", count: 128 },
-  title = "Alpana Dhakai Jamdani",
-  price = "₹3,899",
-  compareAtPrice = "₹4,999",
-  discount,
-}: ProductCardProps) {
+export function ProductCard({ product, whatsappNumber, priority }: ProductCardProps) {
+  const href = `/products/${product.slug}`;
+  const orderable = isOrderable(product);
+  const label = product.styleLabel ?? product.category?.name;
+
   return (
     <article className="card-product">
       {/* Image with tags and wishlist button */}
       <div className="media-portrait">
-        <Link href={href} aria-label={title} className="absolute inset-0">
-          <Image
-            src={image}
-            alt={imageAlt}
-            fill
+        <Link href={href} aria-label={product.name} className="absolute inset-0">
+          <ProductPhoto
+            image={product.mainImage}
+            name={product.name}
+            priority={priority}
             sizes="(min-width: 1024px) 373px, (min-width: 640px) 50vw, 100vw"
-            className="object-cover"
+            className={orderable ? "" : "opacity-70 grayscale-[40%]"}
           />
         </Link>
-        {tag && <span className="absolute top-3 left-3 tag bg-sand-100 text-ink">{tag}</span>}
-        <button
-          type="button"
-          aria-label={`Add ${title} to wishlist`}
-          className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-xl bg-blush-50/90 shadow-sm transition-colors hover:bg-blush-50"
-        >
-          <Image src="/icons/product/heart.svg" alt="" width={18} height={18} />
-        </button>
-        {provenance && (
+        {!orderable ? (
+          <span className="absolute top-3 left-3 tag bg-ink/85 text-white">Sold out</span>
+        ) : (
+          product.badge && <span className="absolute top-3 left-3 tag bg-sand-100 text-ink">{product.badge}</span>
+        )}
+        <WishlistButton
+          productId={product.id}
+          slug={product.slug}
+          name={product.name}
+          className="absolute top-3 right-3"
+        />
+        {product.origin && (
           <span className="absolute bottom-2.5 left-2.5 rounded-xs bg-blush-50/90 px-2 py-0.5 text-[10px] leading-[15px] font-medium tracking-widest text-khaki-700 uppercase backdrop-blur-xs">
-            {provenance}
+            {product.origin}
           </span>
         )}
       </div>
@@ -75,16 +63,21 @@ export function ProductCard({
       {/* Details */}
       <div className="flex flex-1 flex-col justify-between pt-4">
         <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-label font-bold text-khaki-700 uppercase">{label}</p>
-            <p className="flex items-center gap-0.5 type-price text-ink">
-              <Image src="/icons/product/star.svg" alt="" width={15} height={15} />
-              {rating.value} <span className="sr-only">out of 5 from</span>({rating.count})
-            </p>
-          </div>
+          {(label || product.rating) && (
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-label font-bold text-khaki-700 uppercase">{label}</p>
+              {product.rating && (
+                <p className="flex items-center gap-0.5 type-price text-ink">
+                  <Image src="/icons/product/star.svg" alt="" width={15} height={15} />
+                  {product.rating.value.toFixed(1)} <span className="sr-only">out of 5 from</span>(
+                  {product.rating.count})
+                </p>
+              )}
+            </div>
+          )}
           <h3 className="truncate type-title text-ink">
             <Link href={href} className="hover:underline">
-              {title}
+              {product.name}
             </Link>
           </h3>
         </div>
@@ -92,22 +85,33 @@ export function ProductCard({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
           <div className="flex flex-col gap-1">
             <p className="flex items-baseline gap-2">
-              <span className="type-price text-ink">{price}</span>
-              {compareAtPrice && (
+              <span className="type-price text-ink">{formatPrice(product.price)}</span>
+              {product.compareAtPrice && (
                 <s className="type-small text-cocoa-500">
                   <span className="sr-only">Was </span>
-                  {compareAtPrice}
+                  {formatPrice(product.compareAtPrice)}
                 </s>
               )}
             </p>
-            {discount && <p className="text-[10px] leading-[15px] font-bold text-crimson uppercase">{discount}</p>}
+            {product.discountPercent && (
+              <p className="text-[10px] leading-[15px] font-bold text-crimson uppercase">
+                {product.discountPercent}% off
+              </p>
+            )}
           </div>
-          {/* Design shows "Add to cart"; ordering is via WhatsApp per the SOP, so this is wired up later. */}
           <div className="flex items-center gap-2">
-            <WhatsAppEnquiry name={title} imagePath={image} href={href} />
-            <button type="button" className="btn-solid">
-              Add to cart
-            </button>
+            <WhatsAppEnquiry
+              number={whatsappNumber}
+              name={product.name}
+              product={toWhatsAppProduct(product)}
+              askAvailability={!orderable}
+            />
+            <AddToCartButton
+              productId={product.id}
+              slug={product.slug}
+              orderable={orderable}
+              className="btn-solid"
+            />
           </div>
         </div>
       </div>

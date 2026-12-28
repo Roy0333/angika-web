@@ -4,6 +4,8 @@ This guide explains how to connect the static pages to the backend, in the order
 
 Read it alongside `API.md`, which lists every endpoint, function and field.
 
+> **Status (2026-12-28):** the storefront is now fully wired, following this guide. That covers home sections, shop and category filters, product pages, cart, wishlist (guest and account), exclusive, contact form, OTP login/register and account. Use this guide as a map of how it was done. Main entry points: `lib/shop-query.ts`, `components/store/shop/ShopResults.tsx`, `components/store/cart/CartView.tsx`, `components/store/wishlist/*`, `components/store/layout/CustomerSession.tsx` and `ContentBanner.tsx`, and `hooks/*`.
+
 ---
 
 ## 0. The short answers first
